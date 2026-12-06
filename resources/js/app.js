@@ -2,3 +2,4 @@ import './bootstrap';
 import './responsive';
 import './offline-guard';
 import './workspace';
+import './pwa';

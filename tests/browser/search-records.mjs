@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {localDocuments,findDocuments} from '../../resources/js/search-records.js';
+const model={fincas:{f:{record_uuid:'f',id:1,nombre:'Árbol',codigo:'F-1'}},animales:{a:{record_uuid:'a',id:2,finca_uuid:'f',nombre:'Lúna',codigo:'ANI-2',numero:'125'},removed:{record_uuid:'removed',deleted:true,finca_uuid:'f',nombre:'Luna eliminada'},pending:{record_uuid:'pending',finca_uuid:'f',nombre:'Luna local'}}};
+const queue=[{module:'animales',record_uuid:'pending',type:'create'}];
+const docs=localDocuments(model,queue);
+assert.equal(findDocuments(docs,'LUNA').length,2);
+assert.equal(findDocuments(docs,'arbol',{module:'animales'}).length,2);
+assert.equal(findDocuments(docs,'125')[0].uuid,'a');
+assert.equal(findDocuments(docs,'ANI-2')[0].path,'/animales/2');
+assert.equal(findDocuments(docs,'local')[0].path,'/animales/pending');
+assert.equal(findDocuments(docs,'local')[0].pending,true);
+assert.equal(findDocuments(docs,'local',{farm:'otro'}).length,0);
+assert.equal(findDocuments(docs,'').length,0);
+model.fincas.f.deleted=true;assert.equal(localDocuments(model,queue).length,0);
+console.log('PASS: acentos, referencias, borrados, filtros y UUID locales pendientes.');

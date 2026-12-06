@@ -4,6 +4,7 @@
     <link rel="icon" href="/favicon.ico">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @include('components.pwa-head')
     @unless($offlineShell ?? false)
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @endunless
@@ -241,17 +242,7 @@
         <header class="app-header glass-effect sticky top-0 z-30 shadow-xl">
             <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4">
                 <button id="nav-toggle" type="button" class="bovi-mobile-only text-red-800 rounded-xl" aria-label="Abrir menú" aria-controls="sidebar" aria-expanded="false"><i class="fa-solid fa-bars text-xl" aria-hidden="true"></i></button>
-                <!-- Search Bar - Desactivada temporalmente -->
-<div class="hidden xl:block flex-1 max-w-lg">
-    <div class="relative">
-        <input type="text"
-               placeholder="Búsqueda próximamente..."
-               disabled
-               class="w-full pl-12 pr-4 py-3 bg-gray-100 border-2 border-gray-200 rounded-xl text-gray-400 cursor-not-allowed">
-
-        <i class="fa-solid fa-search absolute left-4 top-4 text-gray-400 text-lg"></i>
-    </div>
-</div>
+                @include('components.global-search')
 
                 <!-- Right Side Icons -->
                 <div class="app-header-actions flex flex-wrap items-center gap-2 sm:gap-4 min-w-0">
@@ -323,6 +314,7 @@
         </div>
         <!-- Opciones -->
         <div class="py-2">
+            <x-pwa-install />
             <a href="{{ route('profile.edit') }}"
                 class="flex items-center space-x-3 px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-700 transition-all">
                 <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -361,7 +353,7 @@
                 'produccion', 'salud' => $registro ?? null, default => null,
             } : null;
         @endphp
-        <main class="app-main p-6" data-offline-module="{{ $offlineModule }}" data-offline-record="{{ $offlineEntity?->client_uuid }}" data-offline-version="{{ $offlineEntity?->version }}">
+        <main class="app-main p-6" data-search-record="{{ ($offlineEntity ?? $ingreso ?? $egreso ?? null)?->client_uuid }}" data-offline-module="{{ $offlineModule }}" data-offline-record="{{ $offlineEntity?->client_uuid }}" data-offline-version="{{ $offlineEntity?->version }}">
             @unless($offlineShell ?? false)
                 @if($errors->any())
                 <div role="alert" class="mb-5 p-5 bg-white rounded-xl text-red-800 shadow-xl">

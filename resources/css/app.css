@@ -2,6 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+[data-pwa-install] { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 12px 16px; font-weight: 700; color: #991b1b; text-align: left; }
+[data-pwa-install]:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+[data-pwa-context="landing"] { color: #fff; border: 1px solid #ffffff70; border-radius: 12px; }
+[data-pwa-context="landing"]:hover { background: #ffffff18; }
+#user-dropdown [data-pwa-install] { width: 100%; }
+#user-dropdown [data-pwa-install]:hover { background: #fef2f2; }
+.pwa-install-dialog { width: min(440px,calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; border: 0; border-radius: 16px; padding: 24px; color: #1f2937; background: #fff; box-shadow: 0 16px 48px #0005; }
+.pwa-install-dialog::backdrop { background: #0009; }
+.pwa-install-dialog h2 { font-size: 22px; font-weight: 800; color: #991b1b; }
+.pwa-install-dialog ol { list-style: decimal; padding-left: 20px; margin: 20px 0; }
+.pwa-install-dialog li { margin-block: 12px; }
+.pwa-install-dialog p { font-size: 14px; line-height: 1.6; color: #4b5563; }
+.pwa-install-dialog button,.pwa-update-notice button { min-height: 44px; padding: 10px 16px; font-weight: 700; color: #991b1b; text-decoration: underline; text-underline-offset: 4px; }
+.pwa-update-notice { position: fixed; bottom: 16px; right: 16px; z-index: 900; width: min(440px,calc(100vw - 32px)); padding: 16px; border-radius: 12px; color: #1f2937; background: #fff; box-shadow: 0 12px 32px #0004; }
+.pwa-update-notice p { font-size: 14px; line-height: 1.5; }
+
+.global-search { position: relative; flex: 1; min-width: 0; max-width: 38rem; }
+.global-search-input-wrap { position: relative; }
+.global-search-input-wrap > i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #b91c1c; pointer-events: none; }
+.global-search input { width: 100%; min-height: 48px; padding: .75rem 2.5rem; border: 1px solid #e5c9c9; border-radius: 12px; background: #fff; color: #1f2937; font-size: 16px; }
+.global-search input:focus { outline: 2px solid #b91c1c; outline-offset: 2px; }
+.global-search-panel { position: absolute; top: calc(100% + 10px); left: 0; width: min(42rem,calc(100vw - 2rem)); max-height: min(36rem,65dvh); overflow: auto; background: #fff; color: #1f2937; border: 1px solid #e7dada; border-radius: 12px; box-shadow: 0 12px 32px #0003; z-index: 60; }
+.global-search-panel [data-search-status] { padding: 14px 16px; color: #654343; font-size: .85rem; border-bottom: 1px solid #eee; }
+.global-search-result { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 16px; border-bottom: 1px solid #eee; min-height: 64px; overflow-wrap: anywhere; }
+.global-search-result:is(:hover,:focus-visible,[aria-selected="true"]) { background: #fff1f2; outline: 2px solid #b91c1c; outline-offset: -2px; }
+.global-search-kind { color: #991b1b; font-size: .75rem; font-weight: 700; }
+.global-search-detail { color: #575757; font-size: .8rem; }
+.global-search-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 16px; }
+.global-search-filters label { font-size: .8rem; font-weight: 600; }
+.global-search-filters select { width: 100%; min-height: 44px; border-radius: 6px; font-size: 16px; }
+.global-search-controls { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 16px; }
+.global-search-controls button { min-height: 44px; padding: 8px; color: #991b1b; font-weight: 650; text-decoration: underline; }
+.global-search-controls button:disabled { opacity: .4; }
+.global-search-highlight { outline: 3px solid #b91c1c; outline-offset: 6px; border-radius: 6px; }
+.global-search-found { background: #fff; border: 1px solid #d9b5b5; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; color: #7f1d1d; font-weight: 650; }
+.global-search-found button { margin-left: 12px; min-width: 44px; min-height: 44px; text-decoration: underline; }
+@media (max-width: 1023px), (hover: none) and (pointer: coarse) {
+    .app-header > div:has(#global-search) { flex-wrap: wrap; }
+    .app-header #global-search { order: 3; flex-basis: 100%; max-width: none; }
+    .global-search-panel { width: 100%; }
+}
+
 #offline-indicator[hidden], #offline-feedback[hidden], #offline-feedback [hidden], #workspace-main [hidden] { display: none !important; }
 #offline-feedback button:disabled, #workspace-main button:disabled { opacity: .5; cursor: not-allowed; }
 #workspace-main input, #workspace-main select, #workspace-main textarea { max-width: 100%; }

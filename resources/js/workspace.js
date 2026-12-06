@@ -11,6 +11,7 @@ import {renderReport,hydrateReports} from './sync/reports';
 import {cents,format as formatMoney} from './sync/money';
 import {assembleSnapshot} from './sync/snapshot';
 import {collectionPages} from './sync/collection-pages';
+import {globalSearch} from './global-search';
 
 if (document.getElementById('offline-indicator')) startWorkspace();
 
@@ -40,6 +41,23 @@ function startWorkspace() {
     const senderId=crypto.randomUUID();
     let queueSignature = '', archiveSignature = '';
     const unchanged = Symbol('unchanged workspace');
+    let searchControl;
+    function installSearch(){searchControl=globalSearch({
+        local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue};},
+        online:connected,
+        validate:async expected=>{const current=await (await workspaceStore()).security();if(current.pendingLogout||!current.accountId||expected!==undefined&&String(expected)!==current.accountId)throw new Error('La cuenta cambió.');if(key)await assertAccount();},
+        navigate:async row=>{const path=row.path+(row.uuid?'?encontrado='+encodeURIComponent(row.uuid):'');if(!connected()){navigate(path);showSearchTarget();}else location.assign(path);},
+    });}
+    function showSearchTarget(){
+        const target=new URLSearchParams(location.search).get('encontrado');
+        if(!target||target!==(localView||shell?main.dataset.offlineRecord:main.dataset.searchRecord))return;
+        if(main.querySelector('.global-search-found'))return;
+        const heading=main.querySelector('h1,h2');if(!heading)return;
+        const note=document.createElement('div');note.className='global-search-found';note.setAttribute('role','status');
+        const name=main.querySelector('[data-offline-field="nombre"]')?.textContent?.trim()||heading.textContent.trim();
+        note.append(document.createTextNode('Resultado encontrado: '+name));const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Quitar resaltado';
+        dismiss.onclick=()=>{heading.classList.remove('global-search-highlight');note.remove();const url=new URL(location.href);url.searchParams.delete('encontrado');history.replaceState({},'',url.pathname+url.search);};note.append(dismiss);main.prepend(note);heading.classList.add('global-search-highlight');heading.scrollIntoView({block:'center',behavior:'auto'});
+    }
     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
     const button = (label, attrs = '', secondary = false) => `<button type="button" ${attrs} class="px-4 py-2 rounded-xl font-semibold ${secondary ? 'border border-red-700 text-red-800' : 'bg-red-700 text-white'}">${label}</button>`;
     const link = (path, label) => `<a href="${esc(path)}" class="text-red-800 font-semibold underline underline-offset-4">${esc(label)}</a>`;
@@ -122,6 +140,7 @@ function startWorkspace() {
         return result.views;
     }
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
+        searchControl?.clear();
         applyProfile(null);
         key = null; data = null; editing = null; clearTimeout(syncTimer); active = false; uploading = false;
         delete document.body.dataset.offlineReady;
@@ -682,6 +701,7 @@ function startWorkspace() {
     }
     function renderControls() {
         indicator();
+        if(data&&key)window.dispatchEvent(new Event('bovi:search-refresh'));
         const model=data&&(data.base?.perfil||data.references.alert_rules)?projected():null;
         if(data?.base?.perfil){const profile=Object.values(model.perfil)[0];if(profile)applyProfile({...data.profile,name:profile.name});}
         if(data?.references.alert_rules){const urgent=alerts(model,data.references.alert_rules).filter(r=>['critico','urgente'].includes(r.nivel)).length,badge=$('badge-campanita');if(badge){badge.textContent=urgent>9?'9+':String(urgent);badge.classList.toggle('hidden',!urgent);}}
@@ -959,6 +979,9 @@ function startWorkspace() {
     },true);
     window.addEventListener('popstate',()=>{if(!connected()||localView){editing=null;renderRoute(true);}});
     window.addEventListener('offline',()=>{connectionLost=true;clearTimeout(syncTimer);enableOfflineForm();indicator();});
+    window.addEventListener('bovi:before-reload',event=>{
+        if(uploading||preparing||[...main.querySelectorAll('form')].some(form=>dirtyForms.has(form)))event.preventDefault();
+    });
     window.addEventListener('online',()=>{connectionLost=false;indicator();boot().then(()=>schedule(0)).catch(retryBoot);});
     window.addEventListener('bovi:pagehide',()=>{key=null;data=null;clearTimeout(syncTimer);});
     window.addEventListener('bovi:security',event=>{
@@ -993,7 +1016,7 @@ function startWorkspace() {
                 if(data){await seedCurrentRecord();await cacheCurrentPage();warmPages().then(()=>{document.body.dataset.offlineWarm='true';}).catch(()=>{});schedule(0);}
             }
             if(shell&&!data)lock('Aún no hay datos guardados para esta cuenta. Se guardarán automáticamente al iniciar sesión con Internet.');
-            enableOfflineForm();indicator();
+            enableOfflineForm();indicator();showSearchTarget();
         })().finally(()=>{muted=false;});
         return bootPromise;
     }
@@ -1004,5 +1027,5 @@ function startWorkspace() {
             syncTimer=setTimeout(()=>boot().catch(retryBoot),5000);
         }
     }
-    indicator();boot().catch(retryBoot);
+    installSearch();indicator();boot().catch(retryBoot);
 }
