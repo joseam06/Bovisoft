@@ -20,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
 {
-    
+    \App\Models\User::updated(function($user){
+        if($user->wasChanged('credentials_version'))app(\App\Services\PushDispatcher::class)->security($user->id,'credentials:'.$user->credentials_version);
+    });
 }
 }

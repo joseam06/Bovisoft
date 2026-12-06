@@ -5,3 +5,4 @@ import './workspace';
 import './pwa';
 import './calendar';
 import './reproduction';
+import './push';

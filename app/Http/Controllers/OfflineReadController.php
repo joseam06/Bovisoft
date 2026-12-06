@@ -39,7 +39,7 @@ class OfflineReadController extends Controller
     {
         abort_unless(File::exists(public_path('build/manifest.json')), 503, 'Construye los recursos antes de preparar la consulta offline.');
         $manifest = json_decode(File::get(public_path('build/manifest.json')), true, flags: JSON_THROW_ON_ERROR);
-        $urls = ['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico', '/images/logored.png', '/images/logoblackred.png',
+        $urls = ['/offline-shell', '/offline-store.js', '/workspace-store.js', '/push-worker.js', '/favicon.ico', '/images/logored.png', '/images/logoblackred.png',
             '/vendor/fontawesome/css/all.min.css', '/vendor/fontawesome/webfonts/fa-solid-900.woff2', '/vendor/inter/inter.css', '/vendor/chart/chart.js'];
         $visited = [];
         $urls = array_merge($urls, ['/manifest.webmanifest','/images/pwa/icon-192.png','/images/pwa/icon-512.png',

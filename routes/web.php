@@ -41,6 +41,14 @@ Route::middleware([
     'verified',
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware(\App\Http\Middleware\PushAccountBoundary::class)->group(function(){
+    Route::get('/perfil/notificaciones/estado',[App\Http\Controllers\PushSettingsController::class,'status'])->name('push.status');
+    Route::post('/perfil/notificaciones/preferencias',[App\Http\Controllers\PushSettingsController::class,'preferences'])->middleware('throttle:30,1')->name('push.preferences');
+    Route::post('/perfil/notificaciones/dispositivos',[App\Http\Controllers\PushSettingsController::class,'subscribe'])->middleware('throttle:12,1')->name('push.subscribe');
+    Route::delete('/perfil/notificaciones/dispositivos/{subscription}',[App\Http\Controllers\PushSettingsController::class,'revoke'])->whereUuid('subscription')->name('push.revoke');
+    Route::post('/perfil/notificaciones/prueba/{subscription}',[App\Http\Controllers\PushSettingsController::class,'test'])->whereUuid('subscription')->middleware('throttle:3,1')->name('push.test');
+    Route::post('/perfil/notificaciones/reintentar',[App\Http\Controllers\PushSettingsController::class,'retry'])->middleware('throttle:6,1')->name('push.retry');
+    });
     Route::resource('calendario', App\Http\Controllers\CalendarController::class)->parameters(['calendario'=>'actividad']);
     Route::resource('reproduccion', App\Http\Controllers\ReproductionController::class);
     Route::get('/reportes/reproduccion',[App\Http\Controllers\ReproductionController::class,'report'])->name('reproduccion.report');

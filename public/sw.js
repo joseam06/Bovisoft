@@ -1,6 +1,7 @@
 /* BoviSoft: cache only the anonymous shell and an explicit static-asset list. */
 importScripts('/offline-store.js');
 importScripts('/workspace-store.js');
+importScripts('/push-worker.js');
 const CONTROL = 'bovisoft-offline-control-v1';
 const INDEX = '/offline/cache-index';
 const PREFIX = 'bovisoft-offline-shell-';
@@ -47,7 +48,7 @@ async function prepare(manifest) {
     try {
         for (const path of manifest.urls) {
             const url = new URL(path, self.location.origin);
-            if (url.origin !== self.location.origin || !['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico', '/manifest.webmanifest'].includes(url.pathname)
+            if (url.origin !== self.location.origin || !['/offline-shell', '/offline-store.js', '/workspace-store.js', '/push-worker.js', '/favicon.ico', '/manifest.webmanifest'].includes(url.pathname)
                 && !/^\/(build|vendor|images)\//.test(url.pathname)) throw new Error('Recurso no permitido.');
             const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error' });
             if (!response.ok) throw new Error('No se pudo guardar toda la interfaz.');

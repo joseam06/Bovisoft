@@ -13,20 +13,6 @@
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/vendor/inter/inter.css">
     @unless($offlineShell ?? false)
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    @endunless
-    <title>@yield('title', 'Dashboard') - Bovisoft</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
-    <link rel="stylesheet" href="/vendor/inter/inter.css">
-    @unless($offlineShell ?? false)
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    @endunless
-    <title>@yield('title', 'Dashboard') - Bovisoft</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
-    <link rel="stylesheet" href="/vendor/inter/inter.css">
-    @unless($offlineShell ?? false)
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     @endunless

@@ -197,6 +197,7 @@
     </div>
 
     @include('profile.security')
+    @include('profile.push')
 
     {{-- SECCIÓN: Cambiar Contraseña --}}
     @unless($offlineTemplate ?? false)
