@@ -38,6 +38,12 @@ Chromium, ancho 390 px, 100 animales y 800 ms de demora remota añadida: primer 
 
 Pruebas de permisos, acentos, comodines literales, fechas inválidas y paginación: PostgreSQL 2 pruebas/52 aserciones incluyendo medición; MariaDB 10.4.28, 1 prueba/42 aserciones. La primera iteración detectó una diferencia de mayúsculas acentuadas en PostgreSQL, corregida antes de estos resultados.
 
+## Verificación conjunta focalizada
+
+La nueva ejecución de `global_search.py` comprobó búsqueda online, teclado, paginación, edición pendiente, navegación y recarga móvil. Se detuvo una vez porque no encontró el formulario al cambiar de cuenta; no se atribuyó la causa al servidor sin evidencia. El tramo se aisló en `account_boundary.py`: pasó en escritorio y en móvil de 390 px con recarga offline, pendientes, bloqueo de otra pestaña, acceso de B sin HTTP 419 y ausencia de resultados de A. Se conserva la detención del recorrido combinado como observación para seguimiento, sin declarar que esa ejecución completa pasó ni repetir las secciones satisfactorias.
+
+Se reutilizan las pruebas anteriores de manifest, iconos, instalabilidad y protección de formularios porque esos cambios no se modificaron en esta continuación. La instalación y actualización física de iconos, Safari/Firefox y condiciones reales de Android quedan pendientes; no se afirma validación física nueva.
+
 ## 3. Confirmación online y sincronización
 
 La navegación local dejaba `localView` activo después de recuperar Internet. El formulario utilizaba correctamente la cola persistente, pero navegaba inmediatamente a la ficha proyectada, antes de recibir el código oficial. La misma escritura se presentaba como una sincronización pendiente.
