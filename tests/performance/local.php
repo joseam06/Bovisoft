@@ -53,6 +53,14 @@ $app = FincasApplication::create();
 config(['app.env' => 'local', 'app.url' => 'http://127.0.0.1:8097', 'session.driver' => 'database', 'session.cookie' => 'bovisoft_perf_only']);
 if (PHP_SAPI === 'cli-server') $app->instance('env', 'local');
 if (PHP_SAPI === 'cli') {
+    if ($action === 'search-fixture') {
+        $password=getenv('BOVISOFT_BROWSER_TEST_PASSWORD');if(!$password)throw new RuntimeException('Define una clave ficticia');
+        $other=User::where('email','search-other@example.test')->first()??User::factory()->create(['email'=>'search-other@example.test','name'=>'Otra cuenta ficticia','password'=>$password]);
+        $farm=\App\Models\Finca::firstOrCreate(['user_id'=>$other->id,'codigo'=>'OTRA-F'],['nombre'=>'Finca privada de otra cuenta','area'=>10,'activa'=>true]);
+        if ($engine==='pgsql') DB::statement("SELECT setval(pg_get_serial_sequence('animales', 'id'), COALESCE((SELECT MAX(id) FROM animales), 1), EXISTS(SELECT 1 FROM animales))");
+        \App\Models\Animal::firstOrCreate(['user_id'=>$other->id,'codigo'=>'OTRO-A'],['finca_id'=>$farm->id,'nombre'=>'Animal privado de otra cuenta','tipo'=>'vaca','sexo'=>'hembra','estado'=>'activo']);
+        echo "Cuenta ficticia adicional preparada.\n";exit;
+    }
     if($action==='grow'){
         $user=User::where('email','performance@example.test')->firstOrFail();
         $volume=(int)($argv[2]??2000);if(!in_array($volume,[500,2000]))throw new RuntimeException('Volumen de prueba no permitido');

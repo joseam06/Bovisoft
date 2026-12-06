@@ -51,6 +51,10 @@ final class PerformanceDataset
             }
         }
         foreach($this->pads as $id)DB::table('potreros')->where('id',$id)->update(['animales_actuales'=>DB::table('animales')->where('potrero_id',$id)->where('estado','activo')->count()]);
+        if (DB::connection()->getDriverName()==='pgsql') {
+            // Bulk fixtures use explicit IDs; PostgreSQL does not advance their sequences.
+            foreach (['animales','salud','producciones'] as $table) DB::statement("SELECT setval(pg_get_serial_sequence(?, 'id'), COALESCE((SELECT MAX(id) FROM $table), 1), EXISTS(SELECT 1 FROM $table))",[$table]);
+        }
         $this->previous = $n;
 
     }

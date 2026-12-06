@@ -41,6 +41,7 @@ Route::middleware([
     'verified',
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/api/buscar', App\Http\Controllers\GlobalSearchController::class)->middleware('throttle:120,1')->name('global.search');
     
     // Rutas de Fincas
     Route::resource('fincas', FincaController::class);
