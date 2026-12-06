@@ -9,6 +9,7 @@
                     <div class="lp-actions">
                         <button type="button" data-open="register" class="lp-button">Comenzar ahora <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
                         <a href="#caracteristicas" class="lp-link">Conocer BoviSoft <i class="fas fa-arrow-down" aria-hidden="true"></i></a>
+                        <x-pwa-install context="landing" />
                     </div>
                 </div>
                 <figure class="lp-screen lp-livestock">

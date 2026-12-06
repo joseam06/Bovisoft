@@ -47,7 +47,7 @@ async function prepare(manifest) {
     try {
         for (const path of manifest.urls) {
             const url = new URL(path, self.location.origin);
-            if (url.origin !== self.location.origin || !['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico'].includes(url.pathname)
+            if (url.origin !== self.location.origin || !['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico', '/manifest.webmanifest'].includes(url.pathname)
                 && !/^\/(build|vendor|images)\//.test(url.pathname)) throw new Error('Recurso no permitido.');
             const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error' });
             if (!response.ok) throw new Error('No se pudo guardar toda la interfaz.');

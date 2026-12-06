@@ -4,6 +4,7 @@
     <link rel="icon" href="/favicon.ico">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @include('components.pwa-head')
     @unless($offlineShell ?? false)
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @endunless
@@ -313,6 +314,7 @@
         </div>
         <!-- Opciones -->
         <div class="py-2">
+            <x-pwa-install />
             <a href="{{ route('profile.edit') }}"
                 class="flex items-center space-x-3 px-4 py-3 text-gray-700 hover:bg-red-50 hover:text-red-700 transition-all">
                 <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center flex-shrink-0">

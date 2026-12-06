@@ -979,6 +979,9 @@ function startWorkspace() {
     },true);
     window.addEventListener('popstate',()=>{if(!connected()||localView){editing=null;renderRoute(true);}});
     window.addEventListener('offline',()=>{connectionLost=true;clearTimeout(syncTimer);enableOfflineForm();indicator();});
+    window.addEventListener('bovi:before-reload',event=>{
+        if(uploading||preparing||[...main.querySelectorAll('form')].some(form=>dirtyForms.has(form)))event.preventDefault();
+    });
     window.addEventListener('online',()=>{connectionLost=false;indicator();boot().then(()=>schedule(0)).catch(retryBoot);});
     window.addEventListener('bovi:pagehide',()=>{key=null;data=null;clearTimeout(syncTimer);});
     window.addEventListener('bovi:security',event=>{

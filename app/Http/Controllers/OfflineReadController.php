@@ -42,6 +42,8 @@ class OfflineReadController extends Controller
         $urls = ['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico', '/images/logored.png', '/images/logoblackred.png',
             '/vendor/fontawesome/css/all.min.css', '/vendor/fontawesome/webfonts/fa-solid-900.woff2', '/vendor/inter/inter.css', '/vendor/chart/chart.js'];
         $visited = [];
+        $urls = array_merge($urls, ['/manifest.webmanifest','/images/pwa/icon-192.png','/images/pwa/icon-512.png',
+            '/images/pwa/maskable-192.png','/images/pwa/maskable-512.png','/images/pwa/apple-touch-icon.png']);
         $visit = function ($key) use (&$visit, &$visited, &$urls, $manifest) {
             if (isset($visited[$key])) {
                 return;
@@ -79,9 +81,13 @@ class OfflineReadController extends Controller
                 $fingerprints[] = hash_file('sha256', resource_path('views/'.$module.'/'.$view.'.blade.php'));
             }
         }
-        foreach (['finanzas','alertas','reportes','profile'] as $directory) {
-            foreach (File::allFiles(resource_path('views/'.$directory)) as $file) $fingerprints[]=hash_file('sha256',$file->getPathname());
+        foreach (['finanzas','alertas','reportes','profile','dashboard','components'] as $directory) {
+            if (!File::isDirectory(resource_path('views/'.$directory))) continue;
+            foreach (collect(File::allFiles(resource_path('views/'.$directory)))->sortBy(fn ($file) => $file->getRelativePathname()) as $file) {
+                $fingerprints[]=$directory.'/'.$file->getRelativePathname().':'.hash_file('sha256',$file->getPathname());
+            }
         }
+        $fingerprints[]=hash_file('sha256',resource_path('views/dashboard.blade.php'));
         $version = hash('sha256', json_encode($fingerprints).hash_file('sha256', public_path('sw.js'))
             .hash_file('sha256', public_path('offline-store.js'))
             .hash_file('sha256', resource_path('views/layouts/dashboard.blade.php'))
