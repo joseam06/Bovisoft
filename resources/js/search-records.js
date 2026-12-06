@@ -2,11 +2,11 @@
 export const searchModules={fincas:'Fincas',animales:'Animales',potreros:'Potreros',produccion:'Producción',salud:'Salud',ingresos:'Ingresos',egresos:'Egresos',actividades:'Calendario',reproduccion:'Reproducción'};
 export const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim().replace(/\s+/g,' ');
 const fields={reproduccion:['codigo','tipo','fecha','resultado','observaciones'],actividades:['codigo','titulo','categoria','observaciones','fecha'],fincas:['nombre','codigo','municipio','departamento','direccion'],animales:['nombre','codigo','numero','raza','tipo'],potreros:['nombre','codigo','tipo_pasto','estado'],produccion:['codigo','sesion','calidad','fecha'],salud:['codigo','tipo','nombre_producto','diagnostico','enfermedad_prevenida','fecha_aplicacion'],ingresos:['codigo','tipo','descripcion','comprador_nombre','fecha'],egresos:['codigo','categoria','descripcion','fecha']};
-export function documentFor(module,row,model,queue=[]){
+export function documentFor(module,row,model,queue=[],pendingKeys=null){
     if(!fields[module]||row.deleted)return null;
     const farm=module==='fincas'?row:model.fincas?.[row.finca_uuid],animal=model.animales?.[row.animal_uuid];
     if(module!=='fincas'&&(!farm||farm.deleted))return null;
-    const pending=queue.some(op=>op.module===module&&op.record_uuid===row.record_uuid);
+    const pending=pendingKeys?pendingKeys.has(module+':'+row.record_uuid):queue.some(op=>op.module===module&&op.record_uuid===row.record_uuid);
     const primary=row.titulo||row.nombre||row.nombre_producto||row.descripcion||animal?.nombre||row.codigo||searchModules[module];
     const title=String(primary).slice(0,120),detail=[row.codigo,animal?.nombre, module!=='fincas'&&farm?.nombre,row.estado,row.fecha||row.fecha_aplicacion,
         row.litros!=null?`${row.litros} L`:null,row.monto!=null?`$ ${row.monto}`:null,pending?'Pendiente de sincronizar':null].filter(Boolean).join(' · ');
@@ -17,7 +17,8 @@ export function documentFor(module,row,model,queue=[]){
         text:fold([...fields[module].map(f=>row[f]),farm?.nombre,farm?.codigo,animal?.nombre,animal?.codigo].filter(Boolean).join(' '))};
 }
 export function localDocuments(model,queue=[]){
-    return Object.keys(searchModules).flatMap(module=>Object.values(model[module]||{}).map(row=>documentFor(module,row,model,queue)).filter(Boolean));
+    const pending=new Set(queue.map(op=>op.module+':'+op.record_uuid));
+    return Object.keys(searchModules).flatMap(module=>Object.values(model[module]||{}).map(row=>documentFor(module,row,model,queue,pending)).filter(Boolean));
 }
 export function findDocuments(documents,q,{module='',farm=''}={}){
     const term=fold(q),tokens=term.split(' ').filter(Boolean).slice(0,5);

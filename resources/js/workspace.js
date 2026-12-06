@@ -45,9 +45,12 @@ function startWorkspace() {
     const senderId=crypto.randomUUID();
     let queueSignature = '', archiveSignature = '';
     const unchanged = Symbol('unchanged workspace');
+    const interactiveWrites=new Set(), submittedForms=new WeakMap(), busyForms=new WeakSet();
+    let syncPromise;
     let searchControl;
+    let projectionSource, projectionModel, projectionDay;
     function installSearch(){searchControl=globalSearch({
-        local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue};},
+        local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue,complete:data.references.complete_modules};},
         online:connected,
         validate:async expected=>{const current=await (await workspaceStore()).security();if(current.pendingLogout||!current.accountId||expected!==undefined&&String(expected)!==current.accountId)throw new Error('La cuenta cambió.');if(key)await assertAccount();},
         navigate:async row=>{const path=row.path+(row.uuid?'?encontrado='+encodeURIComponent(row.uuid):'');if(!connected()){navigate(path);showSearchTarget();}else location.assign(path);},
@@ -89,7 +92,7 @@ function startWorkspace() {
     function indicator() {
         if (!$('offline-indicator')) return;
         const offline = !connected() && !!key && !!data;
-        const pending=!!data?.queue.length, blocked=data?.queue.some(op=>['error','conflict'].includes(op.status));
+        const pending=data?.queue.some(op=>!interactiveWrites.has(op.operation_uuid)), blocked=data?.queue.some(op=>['error','conflict'].includes(op.status));
         $('offline-indicator').hidden = !offline && !uploading && !pending && !(syncFailed&&key&&data);
         $('offline-indicator-text').textContent = offline ? 'Estás usando BoviSoft sin conexión' : uploading ? 'Sincronizando cambios…' : blocked ? 'Hay cambios pendientes de revisión' : syncFailed ? 'No se pudo completar la sincronización' : 'Cambios pendientes de sincronizar';
         $('offline-indicator-icon').className = offline ? 'fa-solid fa-cloud-arrow-down mr-1' : uploading ? 'fa-solid fa-arrows-rotate fa-spin mr-1' : 'fa-solid fa-clock mr-1';
@@ -146,6 +149,7 @@ function startWorkspace() {
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
         clearDashboardMap(main);
         searchControl?.clear();
+        projectionSource=projectionModel=projectionDay=null;
         applyProfile(null);
         key = null; data = null; editing = null; clearTimeout(syncTimer); active = false; uploading = false;
         delete document.body.dataset.offlineReady;
@@ -205,6 +209,8 @@ function startWorkspace() {
         }
     }
     function projected(source = data) {
+        const day=localDate();
+        if(source===data&&projectionSource===source&&projectionDay===day)return projectionModel;
         const result = structuredClone(source.base);
         for (const op of source.queue) {
             const previous = result[op.module][op.record_uuid] || op.before || {};
@@ -224,7 +230,9 @@ function startWorkspace() {
             const expense=result.egresos[op.record_uuid],health=result.salud[expense?.salud_uuid];if(health)health.version++;
         }
         for(const health of Object.values(result.salud||{}))health.egreso_vinculado=Object.values(result.egresos||{}).some(e=>!e.deleted&&e.salud_uuid===health.record_uuid);
-        return enrich(result);
+        const model=enrich(result);
+        if(source===data){projectionSource=source;projectionDay=day;projectionModel=model;}
+        return model;
     }
     function findRecord(module,id,source=data) {
         if(!source)return null;
@@ -531,8 +539,11 @@ function startWorkspace() {
         main.querySelectorAll('[data-online-sensitive]').forEach(n=>n.hidden=!connected());
         main.querySelectorAll('button').forEach(button=>{if(button.querySelector('.fa-camera,.fa-folder-open'))button.dataset.onlineOnly='true';});
     }
-    async function queueValues(module,row,values) {
+    async function queueValues(module,row,values,delivery={}) {
         const uuid=row?.record_uuid||crypto.randomUUID();
+        const operationId=crypto.randomUUID();delivery.operationId=operationId;
+        if(delivery.immediate)interactiveWrites.add(operationId);
+        try{
         await mutate(working=>{
             const current=projected(working);
             if(row&&current[module][uuid]?.version!==row.version)throw new Error('El registro cambió. Revisa los datos actuales antes de guardar.');
@@ -546,10 +557,43 @@ function startWorkspace() {
             if(['ingresos','egresos'].includes(module))validateFinancial(module,values,current);
             if(module==='animales'&&(!current.fincas[values.finca_uuid]||current.fincas[values.finca_uuid].deleted))throw new Error('Selecciona una finca disponible.');
             const dependsOn=working.queue.filter(op=>op.record_uuid===uuid||modules[module].parents.some(parent=>op.module===parent.module&&op.record_uuid===values[parent.field]||parent.module==='animales'&&op.module==='reproduccion'&&op.data.crias?.some(c=>c.record_uuid===values[parent.field]))).map(op=>op.operation_uuid);
-            working.queue.push({operation_uuid:crypto.randomUUID(),record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn});
+            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn});
         });
-        notice('Guardado en este dispositivo. Pendiente de sincronizar.');
+        }catch(failure){interactiveWrites.delete(operationId);throw failure;}
+        if(!delivery.immediate)notice('Guardado en este dispositivo. Pendiente de sincronizar.');
         return uuid;
+    }
+    async function confirmInteractive(operationId) {
+        const expected=actor(),deadline=Date.now()+35000;
+        do{
+            // Stop waiting as soon as the durable receipt is applied. The pull
+            // of unrelated remote changes continues silently in the same run.
+            await Promise.race([sync(),new Promise(resolve=>setTimeout(resolve,250))]);await assertActor(expected);
+            const operation=data.queue.find(op=>op.operation_uuid===operationId);
+            if(!operation)return 'confirmed';
+            if(['error','conflict'].includes(operation.status))return 'rejected';
+            if(!connected()||syncFailed)return 'pending';
+            // Another tab or an already-running pull may own the lease. Share
+            // its receipt, never invent a second operation for this submission.
+            await new Promise(resolve=>setTimeout(resolve,250));
+        }while(Date.now()<deadline);
+        return 'pending';
+    }
+    async function finishWrite(module,uuid,delivery,origin,deleted=false) {
+        let result='pending';
+        try{
+            if(delivery.immediate)result=await confirmInteractive(delivery.operationId);
+        }finally{interactiveWrites.delete(delivery.operationId);queueSignature='';renderControls();}
+        if(result==='rejected'){
+            error('El servidor no confirmó el cambio. Revisa el error o conflicto mostrado; tus valores se conservan.');return;
+        }
+        if(delivery.immediate&&result!=='confirmed'&&connected()){
+            error('No se pudo confirmar el guardado. El envío se conserva con su mismo identificador para reintentar; no vuelvas a crear el registro.');return;
+        }
+        const destination=deleted?(['ingresos','egresos'].includes(module)?'/finanzas':module==='actividades'?'/calendario':'/'+module):recordPath(module,findRecord(module,uuid)?.id||uuid);
+        if(location.href===origin)navigate(destination);else renderRoute(false);
+        notice(result==='confirmed'?'Cambio confirmado por el servidor.':'Guardado en este dispositivo. Pendiente de sincronizar.');
+        schedule(result==='confirmed'?15000:250);
     }
     async function saveNormalForm(form,module,row) {
         const origin=location.href;
@@ -578,9 +622,13 @@ function startWorkspace() {
             values.activa=checkbox?checkbox.checked:values.activa===undefined?(row?.activa??true):['1','true','on'].includes(String(values.activa));
         }
         for(const field of ['area','fecha_nacimiento','peso_actual'])if(values[field]==='')values[field]=null;
-        const uuid=await queueValues(module,row,values);
-        if(location.href===origin)navigate(recordPath(module,uuid));else renderRoute(false);
-        schedule(250);
+        const prior=submittedForms.get(form);
+        if(prior&&(data.queue.some(op=>op.operation_uuid===prior.operationId)||data.base[module][prior.uuid])){
+            interactiveWrites.add(prior.operationId);await finishWrite(module,prior.uuid,{...prior,immediate:connected()},origin);return;
+        }
+        const delivery={immediate:connected()},uuid=await queueValues(module,row,values,delivery);
+        submittedForms.set(form,{...delivery,uuid});
+        await finishWrite(module,uuid,delivery,origin);
     }
     function label(module, uuid) {
         return data.queue.some(op => op.module === module && op.record_uuid === uuid)
@@ -605,7 +653,7 @@ function startWorkspace() {
             data = working; vault = saved;key=encryptionKey;
             if(localView){const path=canonicalPath(location.pathname+location.search);if(path!==location.pathname+location.search)history.replaceState({},'',path);}
             channel?.postMessage({accountId:vault.accountId, revision:vault.revision});
-            renderControls(); renderRoute(false);
+            renderControls(); if(!interactiveWrites.size)renderRoute(false);
             return result;
           }
           throw new Error('Otra pestaña está guardando cambios. Tus datos se conservan; vuelve a intentar.');
@@ -744,7 +792,7 @@ function startWorkspace() {
         if (!data || !key || !$('offline-changes')) return;
         const signature = JSON.stringify(data.queue);
         if (queueSignature !== signature) {
-            $('offline-changes').innerHTML = data.queue.filter(op=>op.type==='delete'&&!op.started || ['conflict','error'].includes(op.status)).map(op=>{
+            $('offline-changes').innerHTML = data.queue.filter(op=>op.type==='delete'&&!op.started&&!interactiveWrites.has(op.operation_uuid) || ['conflict','error'].includes(op.status)).map(op=>{
                 const current = serverRecord(op);
                 const failed = ['conflict','error'].includes(op.status);
                 const details = op.result?.errors ? Object.values(op.result.errors).flat().join(' ') : op.result?.error || '';
@@ -811,6 +859,11 @@ function startWorkspace() {
     }
     async function remove(module, uuid) {
         const origin=location.href;
+        const previous=data.queue.find(op=>op.module===module&&op.record_uuid===uuid&&op.type==='delete');
+        if(previous){const delivery={immediate:connected(),operationId:previous.operation_uuid};if(delivery.immediate)interactiveWrites.add(delivery.operationId);await finishWrite(module,uuid,delivery,origin,true);return;}
+        const delivery={immediate:connected(),operationId:crypto.randomUUID()};
+        if(delivery.immediate)interactiveWrites.add(delivery.operationId);
+        try{
         await mutate(working => {
             const current = projected(working), record = current[module][uuid];
             if (!record || record.deleted) throw new Error('Este registro ya no está disponible.');
@@ -819,11 +872,11 @@ function startWorkspace() {
             if(module==='reproduccion'&&record.crias?.length)throw new Error('El parto tiene crías vinculadas. Conserva su trazabilidad y corrige sus observaciones.');
             if (module === 'fincas' && (Object.values(current.animales).some(a => a.finca_uuid === uuid && !a.deleted) || Object.values(current.potreros).some(p => !p.deleted&&p.finca_uuid === uuid))) throw new Error('Mueve o elimina primero los animales y potreros de esta finca.');
             const dependencies = working.queue.filter(op => op.record_uuid === uuid || modules[op.module].parents.some(parent=>parent.module===module&&(op.data[parent.field]===uuid||op.before?.[parent.field]===uuid))).map(op => op.operation_uuid);
-            working.queue.push({operation_uuid:crypto.randomUUID(), record_uuid:uuid, module, type:'delete', base_version:record.version,
+            working.queue.push({operation_uuid:delivery.operationId, record_uuid:uuid, module, type:'delete', base_version:record.version,
                 data:{}, before:record, status:'pending', started:false, dependsOn:dependencies});
         });
-        if(location.href===origin)navigate(['ingresos','egresos'].includes(module)?'/finanzas':module==='actividades'?'/calendario':'/'+module);else renderRoute(false);
-        renderControls(); schedule(250);
+        }catch(failure){interactiveWrites.delete(delivery.operationId);throw failure;}
+        await finishWrite(module,uuid,delivery,origin,true);
     }
     async function undo(id) {
         await mutate(working => {
@@ -885,7 +938,11 @@ function startWorkspace() {
             }
         }, delay);
     }
-    async function sync() {
+    function sync() {
+        if(syncPromise)return syncPromise;
+        syncPromise=performSync().finally(()=>{syncPromise=null;});return syncPromise;
+    }
+    async function performSync() {
         if (syncing || preparing || !key || !data || !connected()) return;
         if(data.schema<4){await automaticDownload();if(data?.schema<4||!data||!key)return;}
         syncing = true;
@@ -915,13 +972,14 @@ function startWorkspace() {
                         sending=prepareOperation(op);
                     });
                     if(!sending)break;
-                    uploading=true;indicator();
+                    uploading=!interactiveWrites.has(sending.operation_uuid);indicator();
                     const result=await leader.request(signal=>api('/operations',{
                         account_id:Number(run.accountId),device_uuid:device,operation:sending.wire,
                     },false,signal));
                     await assertActor(run);
                     await change(working=>acknowledge(working,sending,result,run.accountId));
                 }
+                uploading=false;indicator();
                 let delta;
                 do {
                     await assertActor(run);
@@ -930,6 +988,7 @@ function startWorkspace() {
                     await assertActor(run);
                     const applied=await change(working=>{applyDelta(working,delta,run.accountId);return true;},revision);
                     if(!applied){delta={has_more:true};continue;}
+                    if(interactiveWrites.size)continue;
                     if(delta.changes.length && /^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname)){
                         if(location.pathname==='/perfil'&&!localView&&!shell){hydrateProfile();continue;}
                         if(location.pathname==='/dashboard'){hydrateCollection('/dashboard');continue;}
@@ -956,7 +1015,7 @@ function startWorkspace() {
             syncFailed=true;
             if([401,419].includes(failure.status))lock('La sesión venció. Inicia sesión con Internet. Los pendientes de tu cuenta se conservan.');
             else {
-                if(!navigator.onLine||failure instanceof TypeError)connectionLost=true;
+                if(!navigator.onLine||failure instanceof TypeError||failure.code==='BOVI_REQUEST_TIMEOUT')connectionLost=true;
                 error('No se pudieron sincronizar todos los cambios. Se conservan y se reintentará automáticamente.');
                 if(key)renderControls();
                 retry=backoffMs(retry,failure.delay||0);
@@ -984,15 +1043,19 @@ function startWorkspace() {
         }
         if (!match || (!data && connected())) return;
         const record = match[1]==='perfil'?Object.values(projected().perfil)[0]:match[2] && findRecord(match[1],match[2]);
-        if (connected() && !localView && !data?.queue.some(op=>op.module===match[1]&&op.record_uuid===record?.record_uuid)) return;
         event.preventDefault(); event.stopImmediatePropagation();
+        if(busyForms.has(form))return;
+        if(form.hasAttribute('onsubmit')&&String(new FormData(form).get('_method')).toUpperCase()==='DELETE'&&!confirm('¿Confirmas la eliminación de este registro?'))return;
+        busyForms.add(form);
+        const submit=event.submitter||form.querySelector('[type=submit]'),caption=submit?.innerHTML;
+        if(submit){submit.disabled=true;submit.textContent=connected()?'Guardando…':'Guardando en este dispositivo…';}
         (async()=>{
             await bootPromise;
             if (!key || !data) throw new Error('Todavía no se completó el guardado automático de estos datos. La pantalla y los valores del formulario se conservan.');
             const method = (new FormData(form).get('_method') || form.method).toUpperCase();
             if(method==='DELETE') { if(!record) throw new Error('El registro no está disponible.'); await remove(match[1],record.record_uuid); }
             else await saveNormalForm(form,match[1],record);
-        })().catch(f=>error(f.message));
+        })().catch(f=>error(f.message)).finally(()=>{busyForms.delete(form);if(submit?.isConnected){submit.disabled=false;submit.innerHTML=caption;}});
     },true);
     document.addEventListener('click',event=>{
         const target = event.target.closest('a,button'); if(!target) return;
@@ -1003,10 +1066,10 @@ function startWorkspace() {
         if(target.dataset.delete) remove(target.dataset.module,target.dataset.delete).catch(f=>error(f.message));
         if(target.closest('#btn-campanita') && key && (!connected()||localView||shell)) {event.preventDefault();event.stopImmediatePropagation();hydrateBell(alerts(projected(),data.references.alert_rules));$('dropdown-campanita')?.classList.toggle('hidden');return;}
         if(target.dataset.onlineOnly&&!connected()){event.preventDefault();notice('Esta operación de cuenta requiere conexión.');return;}
-        if(target.id==='btn-toggle-estado'&&(!connected()||localView)) {
+        if(target.id==='btn-toggle-estado'&&key&&data) {
             event.preventDefault();event.stopImmediatePropagation();
             const row=findRecord('fincas',location.pathname.split('/')[2]);
-            if(row) queueValues('fincas',row,{...row,activa:!row.activa}).then(()=>{localView=true;renderRoute(true);schedule(250);}).catch(f=>error(f.message));
+            if(row){const origin=location.href,delivery={immediate:connected()};target.disabled=true;queueValues('fincas',row,{...row,activa:!row.activa},delivery).then(uuid=>finishWrite('fincas',uuid,delivery,origin)).catch(f=>error(f.message)).finally(()=>{if(target.isConnected)target.disabled=false;});}
             return;
         }
         if(!active||!key||target.tagName!=='A'||event.ctrlKey||event.metaKey||event.shiftKey||target.target==='_blank'||target.hasAttribute('download'))return;
@@ -1029,7 +1092,7 @@ function startWorkspace() {
         if(uploading||preparing||[...main.querySelectorAll('form')].some(form=>dirtyForms.has(form)))event.preventDefault();
     });
     window.addEventListener('online',()=>{connectionLost=false;indicator();boot().then(()=>schedule(0)).catch(retryBoot);});
-    window.addEventListener('bovi:pagehide',()=>{key=null;data=null;clearTimeout(syncTimer);});
+    window.addEventListener('bovi:pagehide',()=>{key=null;data=null;projectionSource=projectionModel=projectionDay=null;clearTimeout(syncTimer);});
     window.addEventListener('bovi:security',event=>{
         if(pendingDownload&&!sameActor(pendingDownload.actor,event.detail))pendingDownload=null;
         if(key&&(event.detail.accountId!==vault.accountId||event.detail.epoch!==epoch))lock();

@@ -24,8 +24,9 @@ final class GlobalSearch
     {
         // Same Spanish accent folding on PostgreSQL and MariaDB, no extensions.
         $sql="LOWER(COALESCE($column, ''))";
+        if(DB::connection()->getDriverName()==='pgsql')return "TRANSLATE($sql, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunaeiouun')";
         foreach (['á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ü'=>'u','ñ'=>'n'] as $from=>$to) {
-            foreach ([$from,mb_strtoupper($from)] as $accent) $sql="REPLACE($sql, '$accent', '$to')";
+            $sql="REPLACE($sql, '$from', '$to')";
         }
         return $sql;
     }
@@ -59,9 +60,9 @@ final class GlobalSearch
                 // Escape LIKE metacharacters so user input stays literal.
                 $pattern='%'.str_replace(['!','%','_'],['!!','!%','!_'],$token).'%';
                 $query->where(function($q)use($fields,$pattern,$module,$user,$token){
-                    foreach($fields as $field)$q->orWhereRaw(self::folded($field)." LIKE ? ESCAPE '!'",[$pattern]);
-                    if($module!=='fincas')$q->orWhereHas('finca',fn($f)=>$f->whereRaw(self::folded('nombre')." LIKE ? ESCAPE '!'",[$pattern])->orWhereRaw(self::folded('codigo')." LIKE ? ESCAPE '!'",[$pattern]));
-                    if(in_array($module,['salud','produccion','ingresos','egresos']))$q->orWhereHas('animal',fn($a)=>$a->where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id))->where(function($n)use($pattern){$n->whereRaw(self::folded('nombre')." LIKE ? ESCAPE '!'",[$pattern])->orWhereRaw(self::folded('codigo')." LIKE ? ESCAPE '!'",[$pattern]);}));
+                    $q->whereRaw(self::folded("CONCAT_WS(' ', ".implode(', ',$fields).')')." LIKE ? ESCAPE '!'",[$pattern]);
+                    if($module!=='fincas')$q->orWhereIn('finca_id',\App\Models\Finca::delUsuario($user->id)->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
+                    if(in_array($module,['salud','produccion','ingresos','egresos']))$q->orWhereIn('animal_id',\App\Models\Animal::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id))->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
                     $date=['produccion'=>'fecha','salud'=>'fecha_aplicacion','ingresos'=>'fecha','egresos'=>'fecha','actividades'=>'fecha','reproduccion'=>'fecha'][$module]??null;
                     if($date&&preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$token,$parts)
                         &&checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1]))$q->orWhereDate($date,$token);
@@ -74,16 +75,28 @@ final class GlobalSearch
         $page=DB::query()->fromSub($union,'matches')->orderBy('search_rank')->orderBy('module')->orderBy('id')->paginate(20,['*'],'page',$input['page']??1);
         $records=[];$animals=[];
         foreach(collect($page->items())->groupBy('module') as $module=>$hits){
-            $rows=self::authorized($module,$user)->whereIn('id',$hits->pluck('id'))->get();
-            foreach(WorkspaceJournal::serializeMany($rows) as $row){
-                $preview=\Illuminate\Support\Arr::only($row,['id','record_uuid','codigo','numero','nombre','titulo','raza','tipo','categoria','nombre_producto','diagnostico','enfermedad_prevenida','sesion','calidad','fecha','fecha_aplicacion','monto','litros','estado','finca_uuid','animal_uuid']);
-                if(isset($row['descripcion']))$preview['descripcion']=mb_substr($row['descripcion'],0,160);
-                $records[$module.':'.$row['id']]=['module'=>$module]+$preview;
+            $fields=array_merge(['id','client_uuid'],self::FIELDS[$module],match($module){
+                'animales'=>['finca_id','estado'], 'potreros'=>['finca_id'],
+                'produccion'=>['finca_id','animal_id','fecha','litros'], 'salud'=>['finca_id','animal_id','fecha_aplicacion','estado'],
+                'ingresos','egresos'=>['finca_id','animal_id','fecha','monto'],
+                'actividades'=>['finca_id','animal_id','fecha','estado'], 'reproduccion'=>['finca_id','animal_id','fecha'], default=>[]});
+            $rows=self::authorized($module,$user)->whereIn('id',$hits->pluck('id'))->get(array_unique($fields));
+            foreach($rows as $row){
+                $preview=$row->getAttributes();$preview['record_uuid']=$row->client_uuid;
+                unset($preview['client_uuid']);
+                if(isset($preview['descripcion']))$preview['descripcion']=mb_substr($preview['descripcion'],0,160);
+                $records[$module.':'.$row->id]=['module'=>$module]+$preview;
             }
             $animals=array_merge($animals,$rows->pluck('animal_id')->filter()->all());
         }
         $farmRows=\App\Models\Finca::where('user_id',$user->id)->get(['id','client_uuid','nombre','codigo']);
         $animalRows=\App\Models\Animal::where('user_id',$user->id)->whereHas('finca',fn($q)=>$q->delUsuario($user->id))->whereIn('id',array_unique($animals))->get(['id','client_uuid','nombre','codigo']);
+        $farms=$farmRows->pluck('client_uuid','id');$animalUuids=$animalRows->pluck('client_uuid','id');
+        foreach($records as &$record){
+            if(isset($record['finca_id']))$record['finca_uuid']=$farms[$record['finca_id']]??null;
+            if(isset($record['animal_id']))$record['animal_uuid']=$animalUuids[$record['animal_id']]??null;
+            unset($record['finca_id'],$record['animal_id']);
+        }unset($record);
         return ['account_id'=>$user->id,'records'=>collect($page->items())->map(fn($hit)=>$records[$hit->module.':'.$hit->id]??null)->filter()->values()->all(),
             'references'=>['fincas'=>$farmRows,'animales'=>$animalRows],'page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()];
     }
