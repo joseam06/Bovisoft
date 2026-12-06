@@ -2,53 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Animal;
-use App\Models\Produccion;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
+use App\Models\WorkspaceProfile;
+use App\Services\{DashboardFilters,DashboardInsights,DashboardPreferences,WorkspaceRecords};
+use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $userId = Auth::id();
-        $hoy = Carbon::today();
-        $health = \App\Models\Salud::where('user_id', $userId)->whereHas('finca', fn ($q) => $q->delUsuario($userId))
-            ->selectRaw('COUNT(*) AS total, SUM(CASE WHEN fin_carencia >= ? THEN 1 ELSE 0 END) AS carencia, SUM(CASE WHEN proxima_aplicacion BETWEEN ? AND ? THEN 1 ELSE 0 END) AS proximas', [$hoy->toDateString(), $hoy->toDateString(), $hoy->copy()->addDays(7)->toDateString()])->first();
-        $inventorySummary = [
-            'fincas' => \App\Models\Finca::delUsuario($userId)->count(),
-            'potreros' => \App\Models\Potrero::where('user_id', $userId)->whereHas('finca', fn ($q) => $q->delUsuario($userId))->count(),
-            'ocupacion' => Animal::where('user_id', $userId)->where('estado', 'activo')->whereHas('potrero', fn ($q) => $q->where('user_id', $userId))->count(),
-            'salud' => (int) $health->total,
-            'carencia' => (int) $health->carencia,
-            'proximas' => (int) $health->proximas,
-        ];
-        $hoy = Carbon::today();
-
-        // Alertas
-        $allAlerts = AlertaController::generarAlertas($userId);
-        $alertasDashboard = $allAlerts->take(5);
-        $totalAlertas = $allAlerts->count();
-
-        // Producción del mes
-        $produccionMes = (float) Produccion::where('user_id', $userId)
-            ->whereBetween('fecha', [$hoy->copy()->startOfMonth()->toDateString(), $hoy->copy()->endOfMonth()->toDateString()])
-            ->sum('litros');
-
-        // Datos del gráfico (últimos 7 días)
-        $chartProduccion = [];
-        $chartDiasLabel = [];
-        $daily = Produccion::where('user_id', $userId)->whereBetween('fecha', [$hoy->copy()->subDays(6)->toDateString(), $hoy->toDateString()])
-            ->selectRaw('fecha, SUM(litros) AS total')->groupBy('fecha')->toBase()->pluck('total', 'fecha');
-        for ($i = 6; $i >= 0; $i--) {
-            $dia = $hoy->copy()->subDays($i);
-            $chartDiasLabel[] = $dia->locale('es')->isoFormat('ddd');
-            $chartProduccion[] = (float) ($daily[$dia->toDateString()] ?? 0);
-        }
-
-        return view('dashboard', compact(
-            'alertasDashboard', 'totalAlertas',
-            'produccionMes', 'chartProduccion', 'chartDiasLabel', 'inventorySummary'
-        ));
+        $filters=DashboardFilters::from($request);$result=app(DashboardInsights::class)->forUser($request->user(),$filters);
+        $profile=WorkspaceProfile::firstOrCreate(['user_id'=>$request->user()->id],['name'=>$request->user()->name]);
+        $summary=$result['summary']+['availability'=>array_fill_keys($result['complete_modules'],true)];
+        return view('dashboard',['summary'=>$summary,'fincas'=>$result['fincas'],'dashboardPreferences'=>$profile->dashboard_preferences??DashboardPreferences::defaults(),'dashboardProfile'=>$profile,'widgetLabels'=>DashboardPreferences::WIDGETS]);
+    }
+    public function preferences(Request $request){
+        $profile=WorkspaceProfile::where('user_id',$request->user()->id)->firstOrFail();$value=DashboardPreferences::validate($request->input('dashboard_preferences',[]));
+        try{app(WorkspaceRecords::class)->write($request->user(),'perfil','update',['base_version'=>$request->input('base_version'),'dashboard_preferences'=>$value],$profile);}catch(\App\Exceptions\WorkspaceVersionConflict){return back()->withErrors(['base_version'=>'Tu tablero cambió en otra pestaña. Revisa la selección actual antes de guardar.'])->withInput();}
+        return redirect()->route('dashboard')->with('success','Preferencias del tablero guardadas.');
     }
 }

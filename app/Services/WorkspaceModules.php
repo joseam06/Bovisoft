@@ -8,7 +8,7 @@ final class WorkspaceModules
 {
     public const MODELS = ['fincas' => Finca::class, 'animales' => Animal::class, 'potreros' => Potrero::class,
         'produccion' => Produccion::class, 'salud' => Salud::class, 'ingresos' => \App\Models\Ingreso::class, 'egresos' => \App\Models\Egreso::class,
-        'perfil' => \App\Models\WorkspaceProfile::class];
+        'perfil' => \App\Models\WorkspaceProfile::class,'actividades'=>\App\Models\Actividad::class,'reproduccion'=>\App\Models\Reproduccion::class];
 
     public static function name(object $record): string
     {

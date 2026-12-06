@@ -57,6 +57,9 @@ if(!preg_match('~^http://127\.0\.0\.1:[0-9]{4,5}$~',$testUrl))throw new RuntimeE
 config(['app.env' => 'local', 'app.url' => $testUrl, 'session.driver' => 'database', 'session.cookie' => 'bovisoft_perf_only']);
 if (PHP_SAPI === 'cli-server') $app->instance('env', 'local');
 if (PHP_SAPI === 'cli') {
+    if ($action === 'upgrade') {
+        Artisan::call('migrate',['--force'=>true]);echo "Migraciones incrementales de la base desechable aplicadas.\n";exit;
+    }
     if ($action === 'search-fixture') {
         $password=getenv('BOVISOFT_BROWSER_TEST_PASSWORD');if(!$password)throw new RuntimeException('Define una clave ficticia');
         $other=User::where('email','search-other@example.test')->first()??User::factory()->create(['email'=>'search-other@example.test','name'=>'Otra cuenta ficticia','password'=>$password]);

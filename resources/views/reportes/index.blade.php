@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="animate-slide-up space-y-6">
+    <a href="{{ route('reproduccion.report') }}" class="inline-flex items-center gap-3 px-5 py-3 bg-white text-red-800 font-bold rounded-xl shadow">Reporte reproductivo: historial, genealogía e indicadores</a>
 
     {{-- ── Header ── --}}
     <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 to-blue-800 p-6 shadow-xl">

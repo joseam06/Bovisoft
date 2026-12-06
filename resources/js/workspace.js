@@ -12,6 +12,10 @@ import {cents,format as formatMoney} from './sync/money';
 import {assembleSnapshot} from './sync/snapshot';
 import {collectionPages} from './sync/collection-pages';
 import {globalSearch} from './global-search';
+import {clearDashboardMap} from './dashboard-map';
+import {calendarRange,renderCalendar} from './calendar';
+import {localCalendarEvents,validateActivity,hydrateActivity} from './calendar-records';
+import {projectCalves,validateReproduction,hydrateReproduction,hydrateAnimalReproduction,calfValues} from './reproduction';
 
 if (document.getElementById('offline-indicator')) startWorkspace();
 
@@ -143,6 +147,7 @@ function startWorkspace() {
         return result.views;
     }
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
+        clearDashboardMap(main);
         searchControl?.clear();
         projectionSource=projectionModel=projectionDay=null;
         applyProfile(null);
@@ -181,7 +186,7 @@ function startWorkspace() {
     async function api(path, body = null, production = false, signal = undefined) {
         const response = await fetch((production ? '/api/offline/v1/produccion' : endpoint) + path, {
             method: body === null ? 'GET' : 'POST', credentials:'same-origin', cache:'no-store', signal,
-            headers: {'Accept':'application/json', ...(body === null ? {} : {'Content-Type':'application/json', 'X-CSRF-TOKEN':session?.csrf_token || ''})},
+            headers: {'Accept':'application/json','X-Bovi-Workspace-Schema':'6', ...(body === null ? {} : {'Content-Type':'application/json', 'X-CSRF-TOKEN':session?.csrf_token || ''})},
             ...(body === null ? {} : {body: JSON.stringify(body)}),
         });
         if (!response.ok) {
@@ -212,7 +217,9 @@ function startWorkspace() {
             result[op.module][op.record_uuid] = {...previous, ...op.data, record_uuid:op.record_uuid,
                 version:op.type === 'create' ? 1 : op.base_version + 1, deleted:op.type === 'delete',
                 codigo:previous.codigo || 'Código al sincronizar'};
+            if(op.module==='actividades'&&op.data.ocurrencia_fecha)result.actividades[op.record_uuid].excepciones={...previous.excepciones,[op.data.ocurrencia_fecha]:op.data.estado_ocurrencia};
         }
+        projectCalves(result,source.queue);
         for(const op of source.queue)if(op.module==='ingresos'){
             const income=result.ingresos[op.record_uuid],animal=result.animales[income?.animal_uuid];
             if(!animal||income.tipo!=='venta_animal')continue;
@@ -232,11 +239,11 @@ function startWorkspace() {
         const rows=projected(source)[module];
         return rows[id] || Object.values(rows).find(row=>String(row.id)===String(id)) || null;
     }
-    const recordPath=(module,id)=>module==='perfil'?'/perfil':['ingresos','egresos'].includes(module)?'/finanzas/'+module+'/'+(id==='create'?'nuevo':id):'/'+module+'/'+id;
-    function routeInfo(path){const financial=path.match(/^\/finanzas\/(ingresos|egresos)(?:\/([^/]+))?$/);return financial?[financial[0],financial[1],financial[2]==='nuevo'?'create':financial[2],null]:path==='/perfil'?[path,'perfil','self','edit']:null;}
+    const recordPath=(module,id)=>module==='perfil'?'/perfil':module==='actividades'?'/calendario/'+id:['ingresos','egresos'].includes(module)?'/finanzas/'+module+'/'+(id==='create'?'nuevo':id):'/'+module+'/'+id;
+    function routeInfo(path){if(path==='/reportes/reproduccion')return[path,'reproduccion',null,null];const calendar=path.match(/^\/calendario(?:\/([^/]+))?(?:\/(edit))?$/);if(calendar)return[calendar[0],'actividades',calendar[1],calendar[2]];const financial=path.match(/^\/finanzas\/(ingresos|egresos)(?:\/([^/]+))?$/);return financial?[financial[0],financial[1],financial[2]==='nuevo'?'create':financial[2],null]:path==='/perfil'?[path,'perfil','self','edit']:null;}
     function canonicalPath(path, model=null) {
-        const url=new URL(path,location.href), match=routeInfo(url.pathname)||url.pathname.match(/^\/(fincas|animales|potreros|produccion|salud)\/([^/]+)(\/edit)?$/);
-        if(match){const rows=model?.[match[1]],row=rows?(rows[match[2]]||Object.values(rows).find(row=>String(row.id)===String(match[2]))):findRecord(match[1],match[2]);if(row?.id)url.pathname=recordPath(match[1],row.id)+(match[3]&&match[1]!=='perfil'?'/edit':'');}
+        const url=new URL(path,location.href), match=routeInfo(url.pathname)||url.pathname.match(/^\/(fincas|animales|potreros|produccion|salud|reproduccion)\/([^/]+)(\/edit)?$/);
+        if(match&&match[2]&&match[2]!=='create'){const rows=model?.[match[1]],row=rows?(rows[match[2]]||Object.values(rows).find(row=>String(row.id)===String(match[2]))):findRecord(match[1],match[2]);if(row?.id)url.pathname=recordPath(match[1],row.id)+(match[3]&&match[1]!=='perfil'?'/edit':'');}
         return url.pathname+url.search;
     }
     async function seedCurrentRecord() {
@@ -257,7 +264,7 @@ function startWorkspace() {
         if(live){
             const originals=element.querySelectorAll('canvas');
             clone.querySelectorAll('canvas').forEach((canvas,i)=>{
-                if(['distribucionChart','produccionChart','chartProduccion'].includes(canvas.id))return;
+                if(['distribucionChart','produccionChart','chartProduccion'].includes(canvas.id)||canvas.closest('[data-smart-chart]'))return;
                 try{const img=document.createElement('img');img.src=originals[i].toDataURL();img.alt='Gráfica guardada';img.className=canvas.className;canvas.replaceWith(img);}catch{canvas.remove();}
             });
         }
@@ -273,7 +280,7 @@ function startWorkspace() {
     }
     async function cacheCurrentPage() {
         if(location.pathname.startsWith('/perfil/seguridad/')||location.pathname==='/perfil/password')return;
-        if(!data||!key||localView||shell||!/^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes)(\/|$)/.test(location.pathname))return;
+        if(!data||!key||localView||shell||!/^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname))return;
         const page=extractPage(document,location.pathname+location.search,true);
         if(!page)return;
         await mutate(working=>{working.pages||={};working.pages[page.path]=page;});
@@ -283,7 +290,7 @@ function startWorkspace() {
         warmPromise=(async()=>{
             const paths=new Set(['/dashboard','/fincas','/fincas/create','/animales','/animales/create']);
             if(data.views?.animales?.index)paths.delete('/animales');
-            if(/^\/(fincas|animales|potreros|produccion|salud)\/\d+(\/edit)?$/.test(location.pathname)){
+            if(/^\/(fincas|animales|potreros|produccion|salud|calendario|reproduccion)\/\d+(\/edit)?$/.test(location.pathname)){
                 paths.add(location.pathname.replace(/\/edit$/,''));paths.add(location.pathname.replace(/\/edit$/,'')+'/edit');
             }
             for(const path of paths){
@@ -302,6 +309,7 @@ function startWorkspace() {
     }
     function hydrateFields(row) {
         const model=projected();
+        if(main.dataset.offlineModule==='animales')hydrateAnimalReproduction(main,row,model);
         main.querySelectorAll('[data-offline-field]').forEach(node=>{
             const field=node.dataset.offlineField;let value=row[field];
             if(field==='nombre')value=value||row.codigo||'Sin nombre';
@@ -363,6 +371,7 @@ function startWorkspace() {
         const controls=!force?[...main.querySelectorAll('#busqueda,#buscar-finca,#filtro-tipo,#filtro-finca,#filtro-estado,#ordenar')].map(input=>[input.id,input.value]):[];
         main.querySelectorAll('canvas').forEach(canvas=>window.Chart?.getChart(canvas)?.destroy());
         if(main.dataset.cachedPath!==path){delete main.dataset.chartDays;main.dataset.cachedPath=path;}
+        clearDashboardMap(main);
         main.id='workspace-main';main.innerHTML=cached.html;document.title=cached.title;document.body.dataset.offlineRendered='true';
         main.dataset.offlineModule=cached.module;main.dataset.offlineRecord=cached.uuid;
         if(row){if(['potreros','produccion','salud','ingresos','egresos'].includes(cached.module))hydrateModule(main,cached.module,row,projected(),data.views,path);else hydrateFields(row);}
@@ -379,6 +388,17 @@ function startWorkspace() {
         return true;
     }
     function hydrateCollection(path) {
+        if(path==='/reproduccion'||path==='/reportes/reproduccion'){hydrateReproduction(main,null,projected(),{local:true});return true;}
+        if(path==='/calendario'){
+            const model=projected(),params=new URLSearchParams(location.search),range=calendarRange(params);
+            for(const select of main.querySelectorAll('[data-calendar-filter]')){
+                const value=params.get(select.name)||'';select.replaceChildren(new Option('Todos',''));
+                for(const row of Object.values(model[select.dataset.calendarFilter]||{}).filter(r=>!r.deleted))select.add(new Option(row.nombre||row.codigo,String(row.id||row.record_uuid)));
+                select.value=value;
+            }
+            for(const [name,value]of Object.entries({vista:range.vista,fecha:range.fecha,desde:range.desde,hasta:range.hasta,categoria:params.get('categoria')||'',estado:params.get('estado')||''})){const field=main.querySelector('[name="'+name+'"]');if(field)field.value=value;}
+            renderCalendar(main,localCalendarEvents(model,range,params),range,true);return true;
+        }
         if(path==='/finanzas'||path==='/reportes'){hydrateFinance(main,projected(),data,path==='/reportes'?'/reportes?periodo=todos':location.href);if(path==='/reportes')hydrateReports(main,projected(),navigate);return true;}
         if(path==='/alertas'){hydrateAlerts(main,alerts(projected(),data.references.alert_rules));return true;}
 
@@ -454,10 +474,12 @@ function startWorkspace() {
         const counts={Total:animals.length,'Total Animales':animals.length,'Total Fincas':farms.length,'Fincas Activas':farms.filter(f=>f.activa).length,'Área Total':farms.reduce((sum,f)=>sum+Number(f.area||0),0).toFixed(1),Vacas:animals.filter(a=>a.tipo==='vaca').length,Toros:animals.filter(a=>a.tipo==='toro').length,Novillas:animals.filter(a=>a.tipo==='novilla').length,Terneros:animals.filter(a=>a.tipo==='ternero').length};
         main.querySelectorAll('p').forEach(label=>{const value=counts[label.textContent.trim()];if(value!==undefined&&label.nextElementSibling?.tagName==='H3')label.nextElementSibling.textContent=value;});
         if(main.querySelector('#contador-fincas-card'))main.querySelector('#contador-fincas-card').textContent=farms.filter(f=>f.activa).length;
-        if(path==='/dashboard')updateDashboard(main,model,data);
+        if(path==='/dashboard')updateDashboard(main,model,data,vault.accountId);
         return true;
     }
     function hydrateNormalForm(row,module) {
+        if(module==='reproduccion'){hydrateReproduction(main,row,projected(),{local:true});return;}
+        if(module==='actividades'){hydrateActivity(main,row,projected());return;}
         const form=module==='perfil'?main.querySelector('form:has([name=name])'):main.querySelector('form[action]');
         if(!form||form.method.toUpperCase()==='GET'||form.querySelector('input[name="_method"]')?.value==='DELETE')return;
         if(row){
@@ -496,11 +518,12 @@ function startWorkspace() {
         if(location.pathname==='/perfil')hydrateProfile();
         const email=main.querySelector('[name=email]');if(email)email.readOnly=true;
         main.querySelectorAll('form').forEach(form=>{
-            if(form.querySelector('[name="finca_id"]'))populatePotreros(form);
+            if(form.querySelector('[name="finca_id"]')&&!form.hasAttribute('data-calendar-form')&&!form.hasAttribute('data-reproduction-form'))populatePotreros(form);
         });
     }
     document.addEventListener('change',event=>{
         if(!connected()&&event.target.name==='finca_id'){
+            if(event.target.form?.matches('[data-calendar-form],[data-reproduction-form]'))return;
             event.stopImmediatePropagation();populatePotreros(event.target.form);
         }
     },true);
@@ -524,10 +547,16 @@ function startWorkspace() {
         await mutate(working=>{
             const current=projected(working);
             if(row&&current[module][uuid]?.version!==row.version)throw new Error('El registro cambió. Revisa los datos actuales antes de guardar.');
-            if(!['ingresos','egresos','perfil'].includes(module))validateLocal(module,row,values,current);
+            if(module==='reproduccion'){
+                if(!working.references.complete_modules?.includes(module))throw new Error('La preparación de Reproducción aún no terminó. Reconecta para completarla.');
+                validateReproduction(row,values,current,uuid);
+            }else if(module==='actividades'){
+                if(!working.references.complete_modules?.includes(module))throw new Error('La copia de Calendario todavía no terminó. Reconecta para completar su preparación.');
+                validateActivity(row,values,current);
+            }else if(!['ingresos','egresos','perfil'].includes(module))validateLocal(module,row,values,current);
             if(['ingresos','egresos'].includes(module))validateFinancial(module,values,current);
             if(module==='animales'&&(!current.fincas[values.finca_uuid]||current.fincas[values.finca_uuid].deleted))throw new Error('Selecciona una finca disponible.');
-            const dependsOn=working.queue.filter(op=>op.record_uuid===uuid||modules[module].parents.some(parent=>op.module===parent.module&&op.record_uuid===values[parent.field])).map(op=>op.operation_uuid);
+            const dependsOn=working.queue.filter(op=>op.record_uuid===uuid||modules[module].parents.some(parent=>op.module===parent.module&&op.record_uuid===values[parent.field]||parent.module==='animales'&&op.module==='reproduccion'&&op.data.crias?.some(c=>c.record_uuid===values[parent.field]))).map(op=>op.operation_uuid);
             working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn});
         });
         }catch(failure){interactiveWrites.delete(operationId);throw failure;}
@@ -561,7 +590,7 @@ function startWorkspace() {
         if(delivery.immediate&&result!=='confirmed'&&connected()){
             error('No se pudo confirmar el guardado. El envío se conserva con su mismo identificador para reintentar; no vuelvas a crear el registro.');return;
         }
-        const destination=deleted?(['ingresos','egresos'].includes(module)?'/finanzas':'/'+module):recordPath(module,findRecord(module,uuid)?.id||uuid);
+        const destination=deleted?(['ingresos','egresos'].includes(module)?'/finanzas':module==='actividades'?'/calendario':'/'+module):recordPath(module,findRecord(module,uuid)?.id||uuid);
         if(location.href===origin)navigate(destination);else renderRoute(false);
         notice(result==='confirmed'?'Cambio confirmado por el servidor.':'Guardado en este dispositivo. Pendiente de sincronizar.');
         schedule(result==='confirmed'?15000:250);
@@ -580,6 +609,13 @@ function startWorkspace() {
             if(module==='animales'){const p=values.potrero_id&&findRecord('potreros',values.potrero_id);values.potrero_uuid=p?.record_uuid||null;delete values.potrero_id;}
             if(['ingresos','egresos'].includes(module)){const animal=values.animal_id&&findRecord('animales',values.animal_id);values.animal_uuid=animal?.record_uuid||null;delete values.animal_id;if(module==='ingresos'&&values.tipo==='venta_animal'&&animal)values.animal_base_version=animal.version;const health=values.salud_id&&findRecord('salud',values.salud_id);values.salud_uuid=health?.record_uuid||null;delete values.salud_id;}
             if(['produccion','salud'].includes(module)){const animal=findRecord('animales',values.animal_id);if(!animal)throw new Error('Selecciona un animal autorizado.');values.animal_uuid=animal.record_uuid;delete values.animal_id;}
+            if(module==='actividades')for(const [field,target]of [['animal_id','animales'],['potrero_id','potreros']]){const parent=values[field]&&findRecord(target,values[field]);if(values[field]&&!parent)throw new Error('La asociación no está disponible en tu cuenta.');values[field.replace('_id','_uuid')]=parent?.record_uuid||null;delete values[field];}
+            if(module==='reproduccion'){
+                values.sin_servicio_registrado=values.sin_servicio_registrado==='1'||values.sin_servicio_registrado===true;
+                for(const field of ['animal','padre']){const parent=values[field+'_id']&&findRecord('animales',values[field+'_id']);if(values[field+'_id']&&!parent)throw new Error('El animal no está disponible en tu cuenta.');values[field+'_uuid']=parent?.record_uuid||null;delete values[field+'_id'];}
+                for(const field of Object.keys(values))if(field.startsWith('crias['))delete values[field];
+                values.crias=calfValues(form);if(!values.crias.length)delete values.crias;
+            }
             for(const [field,value]of Object.entries(values))if(value==='')values[field]=null;
         }else {
             const checkbox=form.querySelector('[name="activa"][type="checkbox"]');
@@ -712,7 +748,7 @@ function startWorkspace() {
             }
             if (seen !== total || !snapshot.cursor) throw new Error('La actualización no terminó. Se reintentará automáticamente.');
             const views=await nativeViews(),profile=await accountProfile();
-            const working = {schema:4,deviceUuid:previous?.deviceUuid || crypto.randomUUID(),base,queue:previous?.queue || [],archive:previous?.archive || [],
+            const working = {schema:6,deviceUuid:previous?.deviceUuid || crypto.randomUUID(),base,queue:previous?.queue || [],archive:previous?.archive || [],
                 views,profile,
                 removals:Object.fromEntries(Object.keys(modules).map(m=>[m,structuredClone(previous?.removals?.[m]||{})])),
                 pages:previous?.pages || {},references:snapshot.references,cursor:snapshot.cursor,production:previous?.production || [],productionReferences:previous?.productionReferences,productionBatches:previous?.productionBatches||[],productionDays:90,lastSync:previous?.lastSync || null};
@@ -773,7 +809,7 @@ function startWorkspace() {
         if(data.schema<4&&/^\/(potreros|produccion|salud|finanzas|perfil|alertas|reportes)/.test(location.pathname)){error('La ampliación de la copia local aún no terminó. Se completará automáticamente al reconectar.');return;}
         const nested=location.pathname.match(/^\/fincas\/([^/]+)\/potreros$/);
         const historyRoute=location.pathname.match(/^\/(produccion|salud)\/animal\/([^/]+)$/);
-        const match=routeInfo(location.pathname)||(historyRoute?[historyRoute[0],historyRoute[1],'animal',null]:(nested?'/potreros':location.pathname).match(/^\/(fincas|animales|potreros|produccion|salud)(?:\/([^/]+))?(?:\/(edit))?$/));
+        const match=routeInfo(location.pathname)||(historyRoute?[historyRoute[0],historyRoute[1],'animal',null]:(nested?'/potreros':location.pathname).match(/^\/(fincas|animales|potreros|produccion|salud|reproduccion)(?:\/([^/]+))?(?:\/(edit))?$/));
         if (match && data.views) {
             const [,module,id,edit]=match, model=projected();
             const row=module==='perfil'?Object.values(model.perfil)[0]:id&&id!=='create'?findRecord(module,id):null;
@@ -833,6 +869,7 @@ function startWorkspace() {
             if (!record || record.deleted) throw new Error('Este registro ya no está disponible.');
             if(module==='potreros'&&Object.values(current.animales).some(a=>!a.deleted&&(a.potrero_uuid===uuid||a.potrero_id&&a.potrero_id===record.id)))throw new Error('Reasigna primero los animales de este potrero.');
             if(module==='salud'&&record.egreso_vinculado)throw new Error('Revisa el egreso vinculado en Finanzas con conexión antes de eliminar el evento.');
+            if(module==='reproduccion'&&record.crias?.length)throw new Error('El parto tiene crías vinculadas. Conserva su trazabilidad y corrige sus observaciones.');
             if (module === 'fincas' && (Object.values(current.animales).some(a => a.finca_uuid === uuid && !a.deleted) || Object.values(current.potreros).some(p => !p.deleted&&p.finca_uuid === uuid))) throw new Error('Mueve o elimina primero los animales y potreros de esta finca.');
             const dependencies = working.queue.filter(op => op.record_uuid === uuid || modules[op.module].parents.some(parent=>parent.module===module&&(op.data[parent.field]===uuid||op.before?.[parent.field]===uuid))).map(op => op.operation_uuid);
             working.queue.push({operation_uuid:delivery.operationId, record_uuid:uuid, module, type:'delete', base_version:record.version,
@@ -952,9 +989,9 @@ function startWorkspace() {
                     const applied=await change(working=>{applyDelta(working,delta,run.accountId);return true;},revision);
                     if(!applied){delta={has_more:true};continue;}
                     if(interactiveWrites.size)continue;
-                    if(delta.changes.length && /^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes)(\/|$)/.test(location.pathname)){
+                    if(delta.changes.length && /^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname)){
                         if(location.pathname==='/perfil'&&!localView&&!shell){hydrateProfile();continue;}
-                        if(location.pathname==='/dashboard'&&!localView&&!shell){hydrateCollection('/dashboard');continue;}
+                        if(location.pathname==='/dashboard'){hydrateCollection('/dashboard');continue;}
                         const form=main.querySelector('form'), nativeEdit=!localView&&!shell&&/\/edit$/.test(location.pathname);
                         if(nativeEdit){
                             // Keep online form listeners and map instances alive. A dirty
@@ -1000,7 +1037,7 @@ function startWorkspace() {
             if(!connected()||localView){event.preventDefault();event.stopImmediatePropagation();navigate(action.pathname+'?'+new URLSearchParams(new FormData(form)));}
             return;
         }
-        const match = routeInfo(action.pathname)||action.pathname.match(/^\/(fincas|animales|potreros|produccion|salud)(?:\/([^/]+))?$/);
+        const match = routeInfo(action.pathname)||action.pathname.match(/^\/(fincas|animales|potreros|produccion|salud|reproduccion)(?:\/([^/]+))?$/);
         if(!match&&!connected()&&action.pathname!=='/logout'&&form.method.toUpperCase()!=='GET'){
             event.preventDefault();event.stopImmediatePropagation();error('Este módulo todavía necesita conexión para guardar. Los valores del formulario se conservan.');return;
         }
@@ -1042,6 +1079,15 @@ function startWorkspace() {
     },true);
     window.addEventListener('popstate',()=>{if(!connected()||localView){editing=null;renderRoute(true);}});
     window.addEventListener('offline',()=>{connectionLost=true;clearTimeout(syncTimer);enableOfflineForm();indicator();});
+    window.addEventListener('bovi:dashboard-preferences',event=>{
+        if(!key||!data||!active)return;
+        event.preventDefault();
+        (async()=>{
+            const row=Object.values(projected().perfil||{}).find(r=>!r.deleted);if(!row)throw new Error('El perfil local aún no está disponible. Reconecta para completar la preparación.');
+            if(row.version!==event.detail.version)throw new Error('Tu tablero cambió en otra pestaña. Revisa las preferencias actuales antes de guardar; tu selección se conserva.');
+            await queueValues('perfil',row,{dashboard_preferences:event.detail.preferences});dirtyForms.delete(event.detail.form);event.detail.resolve();if(location.pathname==='/dashboard')hydrateCollection('/dashboard');schedule(250);
+        })().catch(f=>event.detail.reject(f.message));
+    });
     window.addEventListener('bovi:before-reload',event=>{
         if(uploading||preparing||[...main.querySelectorAll('form')].some(form=>dirtyForms.has(form)))event.preventDefault();
     });
@@ -1056,7 +1102,7 @@ function startWorkspace() {
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key)assertAccount().then(()=>schedule(0)).catch(f=>error(f.message));});
     channel?.addEventListener('message',async event=>{
         if(!key||event.data.accountId!==vault.accountId)return;
-        try{await assertAccount();await restore();renderControls();if(localView)renderRoute(false);}catch{lock();}
+        try{await assertAccount();await restore();renderControls();if(location.pathname==='/dashboard')hydrateCollection('/dashboard');else if(localView)renderRoute(false);}catch{lock();}
     });
     async function boot() {
         if(bootPromise&&muted)return bootPromise;
@@ -1065,7 +1111,7 @@ function startWorkspace() {
             await ensureWorker();
             if(navigator.onLine){try{session=await identity();connectionLost=false;}catch{connectionLost=true;}}
             const restored=await restore();
-            if(restored&&connected()&&session?.workspace_enabled&&(data.schema<4||pendingDownload))await automaticDownload();
+            if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload))await automaticDownload();
             if(restored&&connected()&&session?.workspace_enabled){
                 const profile=await accountProfile();
                 if(!data.views){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}

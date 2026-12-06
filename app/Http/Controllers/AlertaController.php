@@ -25,6 +25,8 @@ class AlertaController extends Controller
                 'id' => $p->id, 'record_uuid' => $p->client_uuid, 'nombre' => $p->nombre, 'dias_descanso' => $p->dias_descanso,
                 'fecha_ultima_rotacion' => $p->fecha_ultima_rotacion?->format('Y-m-d'), 'finca_nombre' => $p->finca->nombre])->all();
         $alerts = collect(\App\Services\AlertRules::generate($records, Carbon::today()->format('Y-m-d'), $paddocks));
+        $alerts=$alerts->merge(app(\App\Services\PlanningAlerts::class)->forUser(\App\Models\User::findOrFail($userId)));
+        $rank=['critico'=>0,'urgente'=>1,'advertencia'=>2,'info'=>3];$alerts=$alerts->sort(fn($a,$b)=>($rank[$a['nivel']]<=>$rank[$b['nivel']])?:strcmp($a['id'],$b['id']))->values();
 
         return $limite ? $alerts->take($limite) : $alerts;
     }

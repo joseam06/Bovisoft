@@ -1,6 +1,7 @@
 /* BoviSoft: cache only the anonymous shell and an explicit static-asset list. */
 importScripts('/offline-store.js');
 importScripts('/workspace-store.js');
+importScripts('/push-worker.js');
 const CONTROL = 'bovisoft-offline-control-v1';
 const INDEX = '/offline/cache-index';
 const PREFIX = 'bovisoft-offline-shell-';
@@ -9,6 +10,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
 async function broadcast(state) {
+    await self.BoviPushNotifications.isolate();
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     clients.forEach(client => client.postMessage({ type: 'BOVI_SECURITY', state }));
 }
@@ -47,7 +49,7 @@ async function prepare(manifest) {
     try {
         for (const path of manifest.urls) {
             const url = new URL(path, self.location.origin);
-            if (url.origin !== self.location.origin || !['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico', '/manifest.webmanifest'].includes(url.pathname)
+            if (url.origin !== self.location.origin || !['/offline-shell', '/offline-store.js', '/workspace-store.js', '/push-worker.js', '/favicon.ico', '/manifest.webmanifest'].includes(url.pathname)
                 && !/^\/(build|vendor|images)\//.test(url.pathname)) throw new Error('Recurso no permitido.');
             const response = await fetch(url, { credentials: 'omit', cache: 'reload', redirect: 'error' });
             if (!response.ok) throw new Error('No se pudo guardar toda la interfaz.');
@@ -104,7 +106,7 @@ self.addEventListener('fetch', event => {
         }
         // Ordinary online navigation keeps using the real Laravel screens.
         // Only unsynchronized UUID routes need the local shell before reaching the server.
-        if (request.mode === 'navigate' && /^\/(fincas|animales|potreros|produccion|salud|finanzas\/ingresos|finanzas\/egresos)\/[a-f0-9-]{36}(\/|$)/i.test(url.pathname)) {
+        if (request.mode === 'navigate' && /^\/(fincas|animales|potreros|produccion|salud|calendario|reproduccion|finanzas\/ingresos|finanzas\/egresos)\/[a-f0-9-]{36}(\/|$)/i.test(url.pathname)) {
             const state = await store.security();
             const vault = state.accountId && !state.pendingLogout && await store.automaticWorkspace(state.accountId);
             const manifest = await index();

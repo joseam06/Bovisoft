@@ -39,11 +39,14 @@ class OfflineReadController extends Controller
     {
         abort_unless(File::exists(public_path('build/manifest.json')), 503, 'Construye los recursos antes de preparar la consulta offline.');
         $manifest = json_decode(File::get(public_path('build/manifest.json')), true, flags: JSON_THROW_ON_ERROR);
-        $urls = ['/offline-shell', '/offline-store.js', '/workspace-store.js', '/favicon.ico', '/images/logored.png', '/images/logoblackred.png',
+        $urls = ['/offline-shell', '/offline-store.js', '/workspace-store.js', '/push-worker.js', '/favicon.ico', '/images/logored.png', '/images/logoblackred.png',
             '/vendor/fontawesome/css/all.min.css', '/vendor/fontawesome/webfonts/fa-solid-900.woff2', '/vendor/inter/inter.css', '/vendor/chart/chart.js'];
         $visited = [];
         $urls = array_merge($urls, ['/manifest.webmanifest','/images/pwa/icon-192.png','/images/pwa/icon-512.png',
             '/images/pwa/maskable-192.png','/images/pwa/maskable-512.png','/images/pwa/apple-touch-icon.png']);
+        $urls = array_merge($urls, ['/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css',
+            '/vendor/leaflet/images/marker-icon.png', '/vendor/leaflet/images/marker-icon-2x.png', '/vendor/leaflet/images/marker-shadow.png',
+            '/vendor/leaflet/images/layers.png', '/vendor/leaflet/images/layers-2x.png']);
         $visit = function ($key) use (&$visit, &$visited, &$urls, $manifest) {
             if (isset($visited[$key])) {
                 return;
@@ -81,7 +84,7 @@ class OfflineReadController extends Controller
                 $fingerprints[] = hash_file('sha256', resource_path('views/'.$module.'/'.$view.'.blade.php'));
             }
         }
-        foreach (['finanzas','alertas','reportes','profile','dashboard','components'] as $directory) {
+        foreach (['finanzas','alertas','reportes','profile','dashboard','components','calendario','reproduccion'] as $directory) {
             if (!File::isDirectory(resource_path('views/'.$directory))) continue;
             foreach (collect(File::allFiles(resource_path('views/'.$directory)))->sortBy(fn ($file) => $file->getRelativePathname()) as $file) {
                 $fingerprints[]=$directory.'/'.$file->getRelativePathname().':'.hash_file('sha256',$file->getPathname());

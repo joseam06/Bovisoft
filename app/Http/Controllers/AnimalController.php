@@ -45,7 +45,10 @@ class AnimalController extends Controller
         $animal = $this->authorized()->with(['finca', 'potrero', 'user'])->findOrFail($id);
         $ultimosSanitarios = $animal->salud()->where('user_id', Auth::id())->orderBy('fecha_aplicacion', 'desc')->take(5)->get();
 
-        return view('fincas.animales.show', compact('animal', 'ultimosSanitarios'));
+        $reproductive=\Illuminate\Support\Facades\Schema::hasTable('reproducciones')?\App\Models\Reproduccion::where('user_id',Auth::id())->withAuthorizedParents(Auth::id())->where('animal_id',$animal->id)->orderBy('fecha')->orderBy('id')->get():collect();
+        $reproductionState=\App\Services\ReproductionCycle::summarize($reproductive);
+        $genealogy=[];foreach(['madre','padre'] as $parent){$genealogy[$parent]=empty($animal->{$parent.'_id'})?null:$this->authorized()->find($animal->{$parent.'_id'});}
+        return view('fincas.animales.show', compact('animal', 'ultimosSanitarios','reproductionState','genealogy'));
     }
 
     public function edit(int $id)

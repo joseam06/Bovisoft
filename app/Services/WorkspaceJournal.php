@@ -34,8 +34,8 @@ class WorkspaceJournal
     {
         $counter = DB::table('workspace_code_counters')->where('name', $module)->lockForUpdate()->first();
         $number = (int) $counter->value + 1;
-        $prefix = ['fincas' => 'FIN-', 'animales' => 'ANI-', 'potreros' => 'POT-', 'salud' => 'SAL-', 'ingresos' => 'ING-', 'egresos' => 'EGR-'][$module];
-        while (DB::table($module)->where('codigo', $prefix.str_pad($number, 6, '0', STR_PAD_LEFT))->exists()) {
+        $prefix = ['fincas' => 'FIN-', 'animales' => 'ANI-', 'potreros' => 'POT-', 'salud' => 'SAL-', 'ingresos' => 'ING-', 'egresos' => 'EGR-','actividades'=>'ACT-','reproduccion'=>'REP-'][$module];
+        while (DB::table($module==='reproduccion'?'reproducciones':$module)->where('codigo', $prefix.str_pad($number, 6, '0', STR_PAD_LEFT))->exists()) {
             $number++;
         }
         DB::table('workspace_code_counters')->where('name', $module)->update(['value' => $number]);
@@ -45,7 +45,17 @@ class WorkspaceJournal
 
     public static function serialize(Model $record, ?array $context = null): array
     {
-        if ($record instanceof \App\Models\WorkspaceProfile) return ['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>false,'name'=>$record->name];
+        if($record instanceof \App\Models\Reproduccion){
+            $value=['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>$record->trashed()];
+            foreach(array_diff($record->getFillable(),['user_id','finca_id','animal_id','padre_id']) as $field){$v=$record->$field;$value[$field]=$v instanceof \DateTimeInterface?$v->format('Y-m-d'):$v;}
+            return $value+self::references($record,true,$context)+['padre_uuid'=>self::referenceUuid(Animal::class,$record->padre_id,$context)];
+        }
+        if($record instanceof \App\Models\Actividad) {
+            $value=['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>$record->trashed()];
+            foreach(array_diff($record->getFillable(),['user_id','finca_id','animal_id','potrero_id']) as $field){$v=$record->$field;$value[$field]=$v instanceof \DateTimeInterface?$v->format('Y-m-d'):$v;}
+            return $value+self::references($record,true,$context)+['potrero_uuid'=>self::referenceUuid(\App\Models\Potrero::class,$record->potrero_id,$context)];
+        }
+        if ($record instanceof \App\Models\WorkspaceProfile) return ['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>false,'name'=>$record->name,'dashboard_preferences'=>$record->dashboard_preferences??DashboardPreferences::defaults()];
         if ($record instanceof \App\Models\Ingreso || $record instanceof \App\Models\Egreso) {
             $value = ['id' => $record->id, 'record_uuid' => $record->client_uuid, 'version' => (int) $record->version, 'deleted' => $record->trashed()];
             foreach (array_diff($record->getFillable(), ['user_id','animal_id','finca_id','salud_id','active_sale_animal_id']) as $field) {
@@ -86,6 +96,7 @@ class WorkspaceJournal
             $value['venta_registrada'] = $record->ingreso_venta_id !== null;
             $value['ingreso_venta_uuid'] = self::referenceUuid(\App\Models\Ingreso::class, $record->ingreso_venta_id, $context);
             $value['potrero_uuid'] = self::referenceUuid(\App\Models\Potrero::class, $record->potrero_id, $context);
+            foreach(['madre','padre'] as $parent)$value[$parent.'_uuid']=self::referenceUuid(Animal::class,$record->getAttribute($parent.'_id'),$context);
         }
 
         return $value;
@@ -108,7 +119,8 @@ class WorkspaceJournal
     {
         $context=[];
         foreach(['finca_id'=>Finca::class,'animal_id'=>Animal::class,'potrero_id'=>\App\Models\Potrero::class,'ingreso_venta_id'=>\App\Models\Ingreso::class,'salud_id'=>\App\Models\Salud::class] as $field=>$class){
-            $ids=$rows->pluck($field)->filter()->unique()->values();
+            $ids=$rows->pluck($field);if($class===Animal::class)$ids=$ids->merge($rows->pluck('madre_id'))->merge($rows->pluck('padre_id'));
+            $ids=$ids->filter()->unique()->values();
             $context[$class]=$ids->isEmpty()?[]:$class::withTrashed()->whereIn('id',$ids)->pluck('client_uuid','id')->all();
         }
         $health=$rows->filter(fn($r)=>$r instanceof \App\Models\Salud)->pluck('id');

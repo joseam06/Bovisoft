@@ -20,6 +20,14 @@ class WorkspaceSync
     // Phase 5 registers a module here only after its domain adapter/serialization exists.
     private const MODULES = WorkspaceModules::MODELS;
 
+    private function downloadModules(): array
+    {
+        // Old open tabs retain their v4 contract and can drain their existing queues.
+        $modules=array_diff_key(self::MODULES,['actividades'=>true,'reproduccion'=>true]);$schema=(int)request()->header('X-Bovi-Workspace-Schema',4);
+        foreach(['actividades'=>[5,'actividades'],'reproduccion'=>[6,'reproducciones']] as $module=>[$version,$table])if($schema>=$version&&\Illuminate\Support\Facades\Schema::hasTable($table))$modules[$module]=self::MODULES[$module];
+        return $modules;
+    }
+
     public function __construct(private readonly WorkspaceJournal $journal, private readonly WorkspaceRecords $records) {}
 
     public function apply(User $user, string $device, array $input): array
@@ -104,6 +112,7 @@ class WorkspaceSync
                     if($animalId){$a=Animal::where('user_id',$user->id)->findOrFail($animalId);$related[]=['module'=>'animales','record'=>WorkspaceJournal::serialize($a)];
                         foreach(array_unique(array_filter([$oldPotrero,$a->potrero_id])) as $id){$p=Potrero::where('user_id',$user->id)->find($id);if($p)$related[]=['module'=>'potreros','record'=>WorkspaceJournal::serialize($p)];}}
                     if($saved instanceof \App\Models\Egreso && $saved->salud_id){$s=\App\Models\Salud::where('user_id',$user->id)->find($saved->salud_id);if($s)$related[]=['module'=>'salud','record'=>WorkspaceJournal::serialize($s)];}
+                    if($saved instanceof \App\Models\Reproduccion)foreach($saved->crias??[] as $child){$a=Animal::where('user_id',$user->id)->where('client_uuid',$child['record_uuid'])->firstOrFail();$related[]=['module'=>'animales','record'=>WorkspaceJournal::serialize($a)];if($a->potrero_id){$p=Potrero::where('user_id',$user->id)->findOrFail($a->potrero_id);$related[]=['module'=>'potreros','record'=>WorkspaceJournal::serialize($p)];}}
 
                     return ['status' => $op['type'] === 'create' ? 201 : 200, 'record' => WorkspaceJournal::serialize($saved),'related'=>$related];
                 });
@@ -161,7 +170,9 @@ class WorkspaceSync
             // Old materialized pages cannot retain records whose access was revoked.
             foreach (self::MODULES as $module => $class) {
                 $ids = array_column(array_filter($data['records'], fn ($row) => $row['module'] === $module), 'record_uuid');
+                if(!$ids)continue;
                 $query = (in_array($module, ['ingresos','egresos'], true) ? FinancialService::authorized($class, $user->id) : $class::where('user_id', $user->id))->whereIn('client_uuid', $ids);
+                if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
                 if (! in_array($module, ['fincas','perfil'], true)) {
                     $query->whereHas('finca', fn ($q) => $q->delUsuario($user->id));
                 }
@@ -196,11 +207,12 @@ class WorkspaceSync
 
         return $this->journal->transaction($user->id, function ($head) use ($user, $position) {
             $catalog = $this->catalog($user);
-            $valid = array_fill_keys(array_keys(self::MODULES), []);
+            $valid = array_fill_keys(array_keys($this->downloadModules()), []);
             foreach ($catalog['records'] as $row) {
                 $valid[$row['module']][] = $row['record_uuid'];
             }
             $scan = DB::table('workspace_sync_changes')->where('user_id', $user->id)
+                ->whereIn('module',array_keys($this->downloadModules()))
                 ->where('sequence', '>', $position['sequence'])->where('sequence', '<=', $head)->orderBy('sequence')->limit(200)->get();
             $changes = [];
             foreach ($scan as $event) {
@@ -220,8 +232,9 @@ class WorkspaceSync
     {
         \App\Models\WorkspaceProfile::firstOrCreate(['user_id'=>$user->id],['name'=>$user->name]);
         $records = [];
-        foreach (self::MODULES as $module => $class) {
+        foreach ($this->downloadModules() as $module => $class) {
             $query = in_array($module, ['ingresos','egresos'], true) ? FinancialService::authorized($class, $user->id) : $class::where('user_id', $user->id);
+            if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
             if (! in_array($module, ['fincas','perfil'], true)) $query->whereHas('finca', fn ($q) => $q->delUsuario($user->id));
             if (in_array($module, ['produccion', 'salud'], true)) $query->whereHas('animal', fn ($q) => $q->where('user_id', $user->id));
             $rows = $query->orderBy('id')->limit(10001)->get();
@@ -230,7 +243,7 @@ class WorkspaceSync
         }
         $potreros = array_values(array_filter($records, fn ($r) => $r['module'] === 'potreros'));
         return ['records' => $records, 'references' => ['potreros' => $potreros, 'tipos' => Animal::getTipos(), 'razas' => Animal::getRazas(),
-            'workspace_schema' => 4, 'complete_modules' => array_keys(self::MODULES), 'alert_rules' => AlertRules::catalog(),
+            'workspace_schema' => array_key_exists('reproduccion',$this->downloadModules())?6:(array_key_exists('actividades',$this->downloadModules())?5:4), 'complete_modules' => array_keys($this->downloadModules()), 'alert_rules' => AlertRules::catalog(),
             'financial_types'=>\App\Models\Ingreso::getTipos(),'financial_categories'=>\App\Models\Egreso::getCategorias()]];
     }
 
@@ -259,7 +272,7 @@ class WorkspaceSync
         }
         $references = ['finca_uuid' => Finca::class, 'animal_uuid' => Animal::class,
             'potrero_uuid' => Potrero::class, 'salud_uuid' => \App\Models\Salud::class,
-            'ingreso_venta_uuid' => \App\Models\Ingreso::class];
+            'ingreso_venta_uuid' => \App\Models\Ingreso::class,'madre_uuid'=>Animal::class,'padre_uuid'=>Animal::class];
         foreach ($values as $value) {
             $class = self::MODULES[$value['module'] ?? ''] ?? null;
             if (! $class) return false;
@@ -270,12 +283,13 @@ class WorkspaceSync
             // receipt is not a permission grant for historical related data.
             foreach (['finca_id' => Finca::class, 'animal_id' => Animal::class,
                 'potrero_id' => Potrero::class, 'salud_id' => \App\Models\Salud::class,
-                'ingreso_venta_id' => \App\Models\Ingreso::class] as $field => $parent) {
+                'ingreso_venta_id' => \App\Models\Ingreso::class,'madre_id'=>Animal::class,'padre_id'=>Animal::class] as $field => $parent) {
                 if ($record->$field && ! $parent::withTrashed()->where('user_id', $user->id)->whereKey($record->$field)->exists()) return false;
             }
             foreach ($references as $field => $parent) {
                 if (! empty($value['record'][$field]) && ! $parent::withTrashed()->where('user_id', $user->id)->where('client_uuid', $value['record'][$field])->exists()) return false;
             }
+            foreach($value['record']['crias']??[] as $child)if(!Animal::where('user_id',$user->id)->whereHas('finca',fn($q)=>$q->delUsuario($user->id))->where('client_uuid',$child['record_uuid'])->exists())return false;
         }
         return true;
     }

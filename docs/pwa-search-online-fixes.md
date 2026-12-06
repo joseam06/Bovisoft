@@ -59,3 +59,9 @@ Verificado en Chromium con PostgreSQL 17.11 y datos ficticios: creación con có
 No hay migraciones nuevas ni cambios de `.env`. Se excluye `public/vendor/leaflet/` de esta rama: es una copia auxiliar no referenciada por estas correcciones y pertenece al mapa de la plataforma inteligente.
 
 `online_rejections.py` comprobó respuestas reales 422/409, conservación del formulario y del borrador, resolución explícita archivada y ausencia de sobrescritura. También simuló un HTTP 500 temporal en el transporte: se conservó el envío sin anunciar desconexión, se confirmó al recuperar el servicio y volver a pulsar Guardar no creó un duplicado. Los errores del ejecutor por intentar pulsar una acción dentro de un detalle cerrado se corrigieron para utilizar primero el control visible. La proyección en memoria se libera al bloquear o abandonar la cuenta, además del índice de búsqueda.
+
+## Integración en la plataforma inteligente
+
+La integración conserva las asociaciones y fechas de las vistas previas de Calendario/Reproducción, las dependencias de crías y sus validaciones, el esquema 6, las rutas del Calendario, los indicadores del Dashboard y la privacidad de Push. El borrado de actividades sigue regresando a `/calendario`.
+
+Comprobaciones posteriores a resolver los solapamientos: PostgreSQL 17.11, `CalendarTest|SmartDashboardTest`, **4 pruebas/72 aserciones**; Node `reproduction.mjs` y `dashboard-insights.mjs`, correctos; Vite de ambas ramas y `git diff --check`, correctos. Se conservan las verificaciones anteriores de los módulos no modificados, sin repetir suites completas.

@@ -12,10 +12,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/vendor/inter/inter.css">
-    @unless($offlineShell ?? false)
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    @endunless
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <script src="/vendor/leaflet/leaflet.js"></script>
     <script src="/vendor/chart/chart.js"></script>
     
     <style>
@@ -187,6 +185,8 @@
                 <span class="ml-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap font-medium">Fincas</span>
             </a>
 
+            <a href="{{ route('calendario.index') }}" class="sidebar-link flex items-center px-4 py-3 text-white/70 rounded-xl hover:bg-red-700/30 hover:text-white transition-all duration-200"><i class="fa-solid fa-calendar-days w-5" aria-hidden="true"></i><span class="ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap">Calendario</span></a>
+            <a href="{{ route('reproduccion.index') }}" class="sidebar-link flex items-center px-4 py-3 text-white/70 rounded-xl hover:bg-red-700/30 hover:text-white transition-all duration-200"><i class="fa-solid fa-dna w-5" aria-hidden="true"></i><span class="ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap">Reproducción</span></a>
             <a href="{{ route('salud.index') }}" class="sidebar-link flex items-center px-4 py-3 text-white/70 rounded-xl hover:bg-red-700/30 hover:text-white transition-all duration-200">
                 <i class="fa-solid fa-heart-pulse text-xl w-6 flex-shrink-0"></i>
                 <span class="ml-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap font-medium">Salud</span>
@@ -347,10 +347,10 @@
 
         <!-- PAGE CONTENT -->
         @php
-            $offlineModule = collect(['fincas','animales','potreros','produccion','salud'])->first(fn ($module) => request()->routeIs($module.'.*')) ?? '';
+            $offlineModule = request()->routeIs('calendario.*')?'actividades':(collect(['fincas','animales','potreros','produccion','salud','reproduccion'])->first(fn ($module) => request()->routeIs($module.'.*')) ?? '');
             $offlineEntity = request()->routeIs('*.show','*.edit') ? match($offlineModule) {
                 'fincas' => $finca ?? null, 'animales' => $animal ?? null, 'potreros' => $potrero ?? null,
-                'produccion', 'salud' => $registro ?? null, default => null,
+                'produccion', 'salud', 'reproduccion' => $registro ?? null, 'actividades'=>$actividad??null, default => null,
             } : null;
         @endphp
         <main class="app-main p-6" data-search-record="{{ ($offlineEntity ?? $ingreso ?? $egreso ?? null)?->client_uuid }}" data-offline-module="{{ $offlineModule }}" data-offline-record="{{ $offlineEntity?->client_uuid }}" data-offline-version="{{ $offlineEntity?->version }}">
@@ -367,7 +367,7 @@
                 </div>
                 @endif
             @endunless
-@if($offlineEntity?->exists && in_array($offlineModule, ['potreros','produccion','salud']))
+@if($offlineEntity?->exists && in_array($offlineModule, ['potreros','produccion','salud','actividades','reproduccion']))
                 <script id="offline-record-data" type="application/json">{!! json_encode([['module' => $offlineModule, 'record' => \App\Services\WorkspaceJournal::serialize($offlineEntity)]], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
             @endif
             @yield('content')

@@ -16,6 +16,8 @@ final class GlobalSearch
         'salud'=>['codigo','tipo','nombre_producto','diagnostico','enfermedad_prevenida'],
         'ingresos'=>['codigo','tipo','descripcion','comprador_nombre'],
         'egresos'=>['codigo','categoria','descripcion'],
+        'actividades'=>['codigo','titulo','categoria','observaciones'],
+        'reproduccion'=>['codigo','tipo','resultado','observaciones'],
     ];
 
     private static function folded(string $column): string
@@ -35,6 +37,7 @@ final class GlobalSearch
         $query=in_array($module,['ingresos','egresos'])?FinancialService::authorized($class,$user->id):$class::where('user_id',$user->id);
         if($module!=='fincas')$query->whereHas('finca',fn($q)=>$q->delUsuario($user->id));
         if(in_array($module,['salud','produccion']))$query->whereHas('animal',fn($q)=>$q->where('user_id',$user->id));
+        if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
         return $query;
     }
 
@@ -45,6 +48,9 @@ final class GlobalSearch
         $union=null;
         foreach(self::FIELDS as $module=>$fields){
             if(!empty($input['module']) && $input['module']!==$module)continue;
+            if(in_array($module,['actividades','reproduccion'])&&!\Illuminate\Support\Facades\Schema::hasTable($module==='actividades'?'actividades':'reproducciones')){
+                abort_if(($input['module']??null)===$module,503,'Calendario requiere aplicar su migración local.');continue;
+            }
             $query=self::authorized($module,$user);
             if(!empty($input['farm'])){
                 if($module==='fincas')$query->where('client_uuid',$input['farm']);
@@ -57,7 +63,7 @@ final class GlobalSearch
                     $q->whereRaw(self::folded("CONCAT_WS(' ', ".implode(', ',$fields).')')." LIKE ? ESCAPE '!'",[$pattern]);
                     if($module!=='fincas')$q->orWhereIn('finca_id',\App\Models\Finca::delUsuario($user->id)->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
                     if(in_array($module,['salud','produccion','ingresos','egresos']))$q->orWhereIn('animal_id',\App\Models\Animal::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id))->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
-                    $date=['produccion'=>'fecha','salud'=>'fecha_aplicacion','ingresos'=>'fecha','egresos'=>'fecha'][$module]??null;
+                    $date=['produccion'=>'fecha','salud'=>'fecha_aplicacion','ingresos'=>'fecha','egresos'=>'fecha','actividades'=>'fecha','reproduccion'=>'fecha'][$module]??null;
                     if($date&&preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$token,$parts)
                         &&checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1]))$q->orWhereDate($date,$token);
                 });
@@ -72,7 +78,8 @@ final class GlobalSearch
             $fields=array_merge(['id','client_uuid'],self::FIELDS[$module],match($module){
                 'animales'=>['finca_id','estado'], 'potreros'=>['finca_id'],
                 'produccion'=>['finca_id','animal_id','fecha','litros'], 'salud'=>['finca_id','animal_id','fecha_aplicacion','estado'],
-                'ingresos','egresos'=>['finca_id','animal_id','fecha','monto'], default=>[]});
+                'ingresos','egresos'=>['finca_id','animal_id','fecha','monto'],
+                'actividades'=>['finca_id','animal_id','fecha','estado'], 'reproduccion'=>['finca_id','animal_id','fecha'], default=>[]});
             $rows=self::authorized($module,$user)->whereIn('id',$hits->pluck('id'))->get(array_unique($fields));
             foreach($rows as $row){
                 $preview=$row->getAttributes();$preview['record_uuid']=$row->client_uuid;
