@@ -12,6 +12,9 @@ class PotreroService
     {
         if ($type === 'delete') {
             if ($record->animales()->exists()) throw ValidationException::withMessages(['potrero' => 'Reasigna primero los animales de este potrero.']);
+            if (\Illuminate\Support\Facades\Schema::hasTable('actividades') && \App\Models\Actividad::where('potrero_id',$record->id)->exists()) {
+                throw ValidationException::withMessages(['potrero'=>'Desvincula o elimina primero las actividades personalizadas de este potrero.']);
+            }
             $record->delete();
             return $record;
         }

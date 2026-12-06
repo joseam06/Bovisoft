@@ -1,0 +1,56 @@
+<?php
+namespace App\Services;
+use App\Models\{Actividad,Finca,User};
+use Carbon\CarbonImmutable as Day;
+
+final class CalendarEvents
+{
+    public static function dates(Actividad $activity,Day $from,Day $to): array
+    {
+        $start=Day::parse($activity->fecha)->startOfDay();$end=$activity->hasta?Day::parse($activity->hasta)->startOfDay():$start;
+        if($activity->repeticion==='ninguna')return $start->betweenIncluded($from,$to)?[$start->toDateString()]:[];
+        $first=$from->max($start);$last=$to->min($end);if($last->lessThan($first))return [];
+        $dates=[];
+        if($activity->repeticion==='mensual') {
+            for($month=$first->startOfMonth();$month->lessThanOrEqualTo($last);$month=$month->addMonth()) {
+                $day=$month->day(min($start->day,$month->daysInMonth));
+                if($day->betweenIncluded($first,$last))$dates[]=$day->toDateString();
+            }
+        } else {
+            $step=$activity->repeticion==='semanal'?7:1;
+            $distance=(int)$start->diffInDays($first);$offset=($step-$distance%$step)%$step;
+            for($day=$first->addDays($offset);$day->lessThanOrEqualTo($last);$day=$day->addDays($step))$dates[]=$day->toDateString();
+        }
+        return $dates;
+    }
+    public static function occursOn(Actividad $activity,string $date): bool
+    { $day=Day::parse($date)->startOfDay();return in_array($date,self::dates($activity,$day,$day),true); }
+
+    public function forUser(User $user,string $from,string $to,array $filters=[]): array
+    {
+        $first=Day::parse($from)->startOfDay();$last=Day::parse($to)->startOfDay();$today=Day::today(config('app.timezone','America/Bogota'))->toDateString();$events=[];
+        $push=function(string $origin,object $row,string $date,string $title,string $category,string $status='pendiente',?string $time=null)use(&$events,$filters,$today){
+            if($status==='pendiente'&&($row instanceof Actividad?Day::parse($date.' '.($time?:'23:59'),$row->zona_horaria)->isPast():$date<$today))$status='vencida';
+            if(!empty($filters['finca_id'])&&(int)$row->finca_id!==(int)$filters['finca_id']
+                ||!empty($filters['animal_id'])&&(int)$row->animal_id!==(int)$filters['animal_id']
+                ||!empty($filters['potrero_id'])&&(int)$row->potrero_id!==(int)$filters['potrero_id']
+                ||!empty($filters['categoria'])&&$category!==$filters['categoria']
+                ||!empty($filters['estado'])&&$status!==$filters['estado'])return;
+            $module=explode(':',$origin)[0];$custom=$module==='actividades';
+            $path=match($module){'ingresos','egresos'=>'/finanzas/'.$module.'/'.$row->id,default=>'/'.$module.'/'.$row->id};
+            $events[]=['key'=>$origin.':'.$row->client_uuid.':'.$date,'titulo'=>$title,'fecha'=>$date,'hora'=>$time,'categoria'=>$category,'estado'=>$status,
+                'finca_id'=>$row->finca_id,'animal_id'=>$row->animal_id,'potrero_id'=>$row->potrero_id,'origen'=>$module,'editable'=>$custom,
+                'url'=>$custom?'/calendario/'.$row->id.'?ocurrencia='.$date:$path,'id'=>$row->id,'record_uuid'=>$row->client_uuid];
+        };
+        $owned=fn($class)=>$class::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id));
+        $activities=$owned(Actividad::class)->withAuthorizedParents($user->id)->whereDate('fecha','<=',$to)->where(fn($q)=>$q->whereDate('fecha','>=',$from)->orWhere(fn($q)=>$q->where('repeticion','!=','ninguna')->whereDate('hasta','>=',$from)))->get();
+        foreach($activities as $a)foreach(self::dates($a,$first,$last) as $date)$push('actividades',$a,$date,$a->titulo,$a->categoria,$a->estado==='cancelada'?'cancelada':($a->excepciones[$date]??$a->estado),$a->hora);
+        $health=$owned(\App\Models\Salud::class)->where('estado','!=','cancelado')->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->where(function($q)use($from,$to){foreach(['fecha_aplicacion','proxima_aplicacion','fin_carencia'] as $field)$q->orWhereBetween($field,[$from,$to]);})->get();
+        foreach($health as $row)foreach(['fecha_aplicacion'=>'Registro sanitario','proxima_aplicacion'=>'Próxima aplicación','fin_carencia'=>'Fin de carencia'] as $field=>$title){$date=$row->$field?->format('Y-m-d');if($date&&$date>=$from&&$date<=$to)$push('salud:'.$field,$row,$date,$title.': '.($row->nombre_producto?:$row->tipo),'sanidad',$field==='fecha_aplicacion'||$field==='fin_carencia'&&$date<$today?'completada':'pendiente');}
+        foreach($owned(\App\Models\Potrero::class)->where('estado','activo')->whereNotNull('fecha_ultima_rotacion')->get() as $row){if(!$row->dias_descanso)continue;$date=Day::parse($row->fecha_ultima_rotacion)->addDays($row->dias_descanso)->toDateString();if($date>=$from&&$date<=$to){$row->potrero_id=$row->id;$push('potreros:rotacion',$row,$date,'Rotación: '.$row->nombre,'rotacion');}}
+        foreach($owned(\App\Models\Produccion::class)->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->whereBetween('fecha',[$from,$to])->get() as $row)$push('produccion',$row,$row->fecha->format('Y-m-d'),'Producción: '.$row->litros.' L','produccion','completada');
+        foreach(['ingresos'=>\App\Models\Ingreso::class,'egresos'=>\App\Models\Egreso::class] as $module=>$class)foreach(FinancialService::authorized($class,$user->id)->whereBetween('fecha',[$from,$to])->get() as $row)$push($module,$row,$row->fecha->format('Y-m-d'),($module==='ingresos'?'Ingreso registrado: ':'Egreso registrado: ').$row->codigo,'finanzas','completada');
+        usort($events,fn($a,$b)=>[$a['fecha'],$a['hora']??'',$a['key']]<=>[$b['fecha'],$b['hora']??'',$b['key']]);
+        return $events;
+    }
+}

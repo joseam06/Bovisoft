@@ -23,6 +23,7 @@ class WorkspaceRecords
         $class = WorkspaceModules::MODELS[$module] ?? throw new \InvalidArgumentException('Módulo no disponible.');
         $query = $class::query();
         if (in_array($module,['ingresos','egresos'],true)) $query=FinancialService::authorized($class,$user->id);
+        if ($module==='actividades') $query->withAuthorizedParents($user->id);
         if ($trashed) {
             $query->withTrashed();
         }
@@ -75,6 +76,7 @@ class WorkspaceRecords
                 return $fresh;
             }
             if ($module === 'potreros') return app(PotreroService::class)->write($user, $type, $input, $record, $uuid);
+            if ($module === 'actividades') return app(ActividadService::class)->write($user,$type,$input,$record,$uuid);
             if ($module === 'salud') return app(SaludService::class)->write($user, $type, $input, $record, $uuid);
             if (in_array($module, ['ingresos','egresos'], true)) return app(FinancialService::class)->write($user, $module, $type, $input, $record, $uuid);
             if ($type === 'toggle') {
@@ -88,7 +90,8 @@ class WorkspaceRecords
                     throw ValidationException::withMessages(['finca' => 'Mueve o elimina primero los animales y potreros de esta finca.']);
                 }
                 $field = $record instanceof Finca ? 'finca_id' : 'animal_id';
-                foreach (['producciones', 'salud', 'ingresos', 'egresos'] as $table) {
+                foreach (['producciones', 'salud', 'ingresos', 'egresos','actividades'] as $table) {
+                    if($table==='actividades'&&!\Illuminate\Support\Facades\Schema::hasTable($table))continue;
                     if (DB::table($table)->where($field, $record->id)->exists()) {
                         throw ValidationException::withMessages(['historial' => 'El registro tiene historial relacionado y se conserva. Para retirarlo del inventario cambia su estado; no se eliminará su historial.']);
                     }

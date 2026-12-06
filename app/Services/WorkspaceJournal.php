@@ -34,7 +34,7 @@ class WorkspaceJournal
     {
         $counter = DB::table('workspace_code_counters')->where('name', $module)->lockForUpdate()->first();
         $number = (int) $counter->value + 1;
-        $prefix = ['fincas' => 'FIN-', 'animales' => 'ANI-', 'potreros' => 'POT-', 'salud' => 'SAL-', 'ingresos' => 'ING-', 'egresos' => 'EGR-'][$module];
+        $prefix = ['fincas' => 'FIN-', 'animales' => 'ANI-', 'potreros' => 'POT-', 'salud' => 'SAL-', 'ingresos' => 'ING-', 'egresos' => 'EGR-','actividades'=>'ACT-'][$module];
         while (DB::table($module)->where('codigo', $prefix.str_pad($number, 6, '0', STR_PAD_LEFT))->exists()) {
             $number++;
         }
@@ -45,6 +45,11 @@ class WorkspaceJournal
 
     public static function serialize(Model $record, ?array $context = null): array
     {
+        if($record instanceof \App\Models\Actividad) {
+            $value=['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>$record->trashed()];
+            foreach(array_diff($record->getFillable(),['user_id','finca_id','animal_id','potrero_id']) as $field){$v=$record->$field;$value[$field]=$v instanceof \DateTimeInterface?$v->format('Y-m-d'):$v;}
+            return $value+self::references($record,true,$context)+['potrero_uuid'=>self::referenceUuid(\App\Models\Potrero::class,$record->potrero_id,$context)];
+        }
         if ($record instanceof \App\Models\WorkspaceProfile) return ['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>false,'name'=>$record->name];
         if ($record instanceof \App\Models\Ingreso || $record instanceof \App\Models\Egreso) {
             $value = ['id' => $record->id, 'record_uuid' => $record->client_uuid, 'version' => (int) $record->version, 'deleted' => $record->trashed()];

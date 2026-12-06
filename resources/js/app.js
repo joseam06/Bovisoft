@@ -3,3 +3,4 @@ import './responsive';
 import './offline-guard';
 import './workspace';
 import './pwa';
+import './calendar';

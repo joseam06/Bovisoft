@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {occurrenceDates,localCalendarEvents} from '../../resources/js/calendar-records.js';
+const row={record_uuid:'act',id:1,finca_uuid:'f',titulo:'Actividad ficticia',categoria:'personalizada',estado:'pendiente',fecha:'2027-01-31',hasta:'2027-03-31',repeticion:'mensual'};
+assert.deepEqual(occurrenceDates(row,'2027-02-01','2027-03-31'),['2027-02-28','2027-03-31']);
+assert.deepEqual(occurrenceDates({...row,fecha:'2028-01-31',hasta:'2028-03-31'},'2028-02-01','2028-02-29'),['2028-02-29']);
+assert.deepEqual(occurrenceDates({...row,repeticion:'semanal'},'2027-02-01','2027-02-14'),['2027-02-07','2027-02-14']);
+const model={fincas:{f:{record_uuid:'f',id:1}},actividades:{act:row}};
+const range={desde:'2027-02-01',hasta:'2027-02-28'};
+assert.equal(localCalendarEvents(model,range,new URLSearchParams()).length,1);
+row.excepciones={'2027-02-28':'completada'};
+assert.equal(localCalendarEvents(model,range,new URLSearchParams())[0].estado,'completada');
+assert.equal(localCalendarEvents(model,range,new URLSearchParams('finca_id=2')).length,0);
+row.deleted=true;assert.equal(localCalendarEvents(model,range,new URLSearchParams()).length,0);
+console.log('PASS: recurrencias, fin de mes, bisiesto, ocurrencia, filtros y eliminación local.');

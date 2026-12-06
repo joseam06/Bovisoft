@@ -8,6 +8,7 @@ export const modules = Object.freeze({
     ingresos:{parents:[{module:'fincas',field:'finca_uuid'},{module:'animales',field:'animal_uuid',optional:true}]},
     egresos:{parents:[{module:'fincas',field:'finca_uuid'},{module:'animales',field:'animal_uuid',optional:true},{module:'salud',field:'salud_uuid',optional:true}]},
     perfil:{parents:[]},
+    actividades:{parents:[{module:'fincas',field:'finca_uuid'},{module:'animales',field:'animal_uuid',optional:true},{module:'potreros',field:'potrero_uuid',optional:true}]},
 });
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const equalUuid = (a,b) => uuid(a) && uuid(b) && a.toLowerCase() === b.toLowerCase();
@@ -80,7 +81,10 @@ export function validateDelta(delta, accountId) {
         && typeof delta.cursor==='string' && delta.cursor.length>0 && typeof delta.has_more==='boolean'
         && object(delta.valid) && object(delta.references) && Array.isArray(delta.references.potreros)
         && object(delta.references.tipos) && object(delta.references.razas));
-    for(const module of Object.keys(modules)) requireValue(Array.isArray(delta.valid[module]) && delta.valid[module].every(uuid));
+    for(const module of Object.keys(modules)) {
+        if(module==='actividades'&&delta.valid[module]===undefined&&!delta.references.complete_modules?.includes(module))continue;
+        requireValue(Array.isArray(delta.valid[module]) && delta.valid[module].every(uuid));
+    }
     for(const change of delta.changes) {
         requireValue(object(change) && !!modules[change.module]);
         if(change.action==='upsert') {
@@ -95,7 +99,8 @@ export function applyDelta(working, delta, accountId) {
     validateDelta(delta,accountId); // No mutation until the complete manifest is checked.
     working.removals ||= Object.fromEntries(Object.keys(modules).map(name=>[name,{}]));
     for(const change of delta.changes) {
-        const id=change.record_uuid || change.record.record_uuid, base=working.base[change.module];
+        const id=change.record_uuid || change.record.record_uuid, base=(working.base[change.module] ||= {});
+        working.removals[change.module] ||= {};
         if(change.action==='remove'){delete base[id];working.removals[change.module][id]=true;}
         else {
             delete working.removals[change.module][id];
@@ -103,6 +108,8 @@ export function applyDelta(working, delta, accountId) {
         }
     }
     for(const module of Object.keys(modules)) {
+        if(!delta.valid[module])continue;
+        working.base[module] ||= {};working.removals[module] ||= {};
         const allowed=new Set(delta.valid[module]);
         for(const id of Object.keys(working.base[module])) if(!allowed.has(id)){
             delete working.base[module][id];working.removals[module][id]=true;

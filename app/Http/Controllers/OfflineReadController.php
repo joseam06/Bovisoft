@@ -81,7 +81,7 @@ class OfflineReadController extends Controller
                 $fingerprints[] = hash_file('sha256', resource_path('views/'.$module.'/'.$view.'.blade.php'));
             }
         }
-        foreach (['finanzas','alertas','reportes','profile','dashboard','components'] as $directory) {
+        foreach (['finanzas','alertas','reportes','profile','dashboard','components','calendario'] as $directory) {
             if (!File::isDirectory(resource_path('views/'.$directory))) continue;
             foreach (collect(File::allFiles(resource_path('views/'.$directory)))->sortBy(fn ($file) => $file->getRelativePathname()) as $file) {
                 $fingerprints[]=$directory.'/'.$file->getRelativePathname().':'.hash_file('sha256',$file->getPathname());
