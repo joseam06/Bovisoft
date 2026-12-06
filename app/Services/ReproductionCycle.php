@@ -14,10 +14,10 @@ final class ReproductionCycle {
             switch($e['tipo']){
                 case 'celo':$valid=!$pregnant&&!$served;$state='vacia';break;
                 case 'monta':case 'inseminacion':$valid=!$pregnant&&!$served;$state='servida';$service=$date;$due=Day::parse($date)->addDays((int)($e['dias_gestacion']??283))->toDateString();$diagnosis=$e['fecha_control']??Day::parse($date)->addDays(30)->toDateString();break;
-                case 'diagnostico':$valid=$served||$pregnant;$state=($e['resultado']??'')==='positivo'?'gestante':'vacia';if($state==='vacia'){$due=null;$service=null;}$diagnosis=null;break;
-                case 'parto':$valid=$pregnant;$state='posparto';$lastBirth=$date;$births[]=$date;$service=null;$due=null;$diagnosis=null;break;
-                case 'aborto':$valid=$pregnant;$state='vacia';$abortions++;$service=null;$due=null;$diagnosis=null;break;
-                case 'destete':$valid=$lastBirth!==null&&$date>=$lastBirth;break;
+                case 'diagnostico':$valid=$served||$pregnant||!empty($e['sin_servicio_registrado']);$state=($e['resultado']??'')==='positivo'?'gestante':'vacia';if($state==='vacia'){$due=null;$service=null;}$diagnosis=null;break;
+                case 'parto':$valid=$pregnant||$state==='sin_historial'&&!empty($e['sin_servicio_registrado']);$state='posparto';$lastBirth=$date;$births[]=$date;$service=null;$due=null;$diagnosis=null;break;
+                case 'aborto':$valid=$pregnant||$state==='sin_historial'&&!empty($e['sin_servicio_registrado']);$state='vacia';$abortions++;$service=null;$due=null;$diagnosis=null;break;
+                case 'destete':break; // Applied to the calf; it does not alter a dam's pregnancy state.
                 case 'descanso':$valid=!$pregnant&&!$served;$state='descanso';break;
             }
             if(!$valid&&$strict)throw ValidationException::withMessages(['tipo'=>'El evento '.$e['tipo'].' del '.$date.' contradice el historial reproductivo. Revisa primero los eventos de origen.']);

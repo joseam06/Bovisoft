@@ -564,6 +564,7 @@ function startWorkspace() {
             if(['produccion','salud'].includes(module)){const animal=findRecord('animales',values.animal_id);if(!animal)throw new Error('Selecciona un animal autorizado.');values.animal_uuid=animal.record_uuid;delete values.animal_id;}
             if(module==='actividades')for(const [field,target]of [['animal_id','animales'],['potrero_id','potreros']]){const parent=values[field]&&findRecord(target,values[field]);if(values[field]&&!parent)throw new Error('La asociación no está disponible en tu cuenta.');values[field.replace('_id','_uuid')]=parent?.record_uuid||null;delete values[field];}
             if(module==='reproduccion'){
+                values.sin_servicio_registrado=values.sin_servicio_registrado==='1'||values.sin_servicio_registrado===true;
                 for(const field of ['animal','padre']){const parent=values[field+'_id']&&findRecord('animales',values[field+'_id']);if(values[field+'_id']&&!parent)throw new Error('El animal no está disponible en tu cuenta.');values[field+'_uuid']=parent?.record_uuid||null;delete values[field+'_id'];}
                 for(const field of Object.keys(values))if(field.startsWith('crias['))delete values[field];
                 values.crias=calfValues(form);if(!values.crias.length)delete values.crias;

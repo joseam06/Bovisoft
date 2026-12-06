@@ -5,7 +5,7 @@
 ## Integridad
 
 - `ReproductionService` valida propiedad, finca, sexo, tipo, actividad y fechas; conserva finca/animal originales del historial. No se reprograma un animal trasladado o inactivo.
-- `ReproductionCycle` reproduce cronológicamente el historial. Sin registros se muestra **sin historial suficiente**, nunca se supone una hembra vacía. Se rechazan servicios durante gestación o durante otro servicio pendiente, diagnósticos sin servicio, partos/abortos sin gestación y destetes sin parto previo. Editar/eliminar un antecedente no puede invalidar los eventos posteriores.
+- `ReproductionCycle` reproduce cronológicamente el historial. Sin registros se muestra **sin historial suficiente**, nunca se supone una hembra vacía. Se rechazan servicios durante gestación o durante otro servicio pendiente y diagnósticos/partos/abortos contradictorios. Un registro inicial sin servicio anterior requiere indicarlo expresamente; no inventa fechas ni calcula gestación/parto estimados sin una fecha de servicio. Editar/eliminar un antecedente no puede invalidar los eventos posteriores. Los destetes se registran sobre la cría, de cualquier sexo, y no cambian el estado de gestación de la madre.
 - Las escrituras se ejecutan bajo la transacción y el bloqueo por propietario existentes, más bloqueo del animal, versiones y recibos idempotentes. No se cambia automáticamente el estado comercial, el tipo o el inventario del animal madre.
 - Un parto puede crear hasta diez fichas de crías, cada una con UUID, identificador, sexo, raza, peso y potrero opcional. Se reutilizan validación, autorización y capacidad de Animales. Genealogía y nacimiento se guardan en una sola transacción; cualquier error revierte también las crías. La confirmación incorpora los animales y ocupación relacionados.
 - El parto con fichas vinculadas conserva fecha, tipo y parentesco y no puede eliminarse, evitando huérfanos o borrados de animales implícitos. Se pueden corregir observaciones. No se editan genealogías históricas arbitrariamente. Las crías nuevas no pueden ser sus propios ascendientes ni crear ciclos.
@@ -24,6 +24,8 @@ El contrato descargable 6 añade `reproduccion`; versiones anteriores conservan 
 
 Migración incremental `2026_12_06_000002_create_reproducciones_table.php`: eventos, UUID/versiones, claves foráneas e índice propietario-animal-fecha; `madre_id`/`padre_id` nullable en Animales. Solo se aplicó en bases de pruebas desechables; antes de utilizar el módulo en otro entorno se requieren sus migraciones.
 
+La migración `2026_12_06_000005_add_reproduction_baseline.php` incorpora el antecedente explícito `sin_servicio_registrado`, con valor inicial falso. También se corrigió la selección de padres sin ID numérico: no se selecciona accidentalmente una cría pendiente cuando el padre es desconocido.
+
 ## Verificación
 
 - PostgreSQL 17.11: ReproductionTest, **2 pruebas/46 aserciones**; autorización, estados, fechas, edición obsoleta, calendario, parto idempotente, genealogía, rollback tras crear parcialmente las crías y prevención de borrado inseguro.
@@ -31,6 +33,7 @@ Migración incremental `2026_12_06_000002_create_reproducciones_table.php`: even
 - Integración ReproductionTest + CalendarTest + GlobalSearchTest: **5 pruebas/119 aserciones por motor** antes de ampliar las aserciones de rollback/versión.
 - Node `reproduction.mjs`: estados, estimaciones, datos insuficientes y proyección de crías.
 - Chromium `reproduction.py`: parto gemelar offline, consulta de genealogía, edición de una cría antes del envío, actividad dependiente, recarga a 390 px y sincronización automática sin duplicados. Revisión visual de captura móvil. No equivale a pruebas en dispositivos físicos ni a validar impresión en cada navegador.
+- Ampliación focalizada posterior: PostgreSQL, **3 pruebas/56 aserciones**; gestación inicial sin fechas inventadas y destete de macho. Chromium repitió el recorrido porque cambió el selector, añadiendo destete de la cría macho antes de sincronizar el nacimiento. Node añadió ambos casos.
 
 ## Pendientes ajenos a esta fase
 

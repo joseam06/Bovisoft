@@ -17,6 +17,15 @@ class ReproductionTest extends FincasTestCase {
         return [$a,$b,$f,$g,$cow,$male,$foreign];
     }
     private function value($farm,$cow,string $type,string $date):array{return ['finca_id'=>$farm->id,'animal_id'=>$cow->id,'tipo'=>$type,'fecha'=>$date,'dias_gestacion'=>283];}
+    public function test_initial_pregnancy_is_explicit_without_fabricated_service_and_calves_can_be_weaned():void{
+        [$a,$b,$f,$g,$cow,$male]=$this->fixtures();$this->actingAs($a);$input=$this->value($f,$cow,'diagnostico',today()->toDateString())+['resultado'=>'positivo'];
+        $this->post('/reproduccion',$input)->assertSessionHasErrors('tipo');
+        $this->post('/reproduccion',$input+['sin_servicio_registrado'=>1])->assertRedirect();$state=app(\App\Services\ReproductionService::class)->checkHistory($a,$cow);$this->assertSame('gestante',$state['estado']);$this->assertNull($state['parto_estimado']);$this->assertNull($state['dias_gestacion']);
+        $calf=app(WorkspaceRecords::class)->write($a,'animales','create',['finca_id'=>$f->id,'sexo'=>'macho','tipo'=>'ternero','estado'=>'activo','fecha_nacimiento'=>today()->subMonths(7)->toDateString()]);
+        $this->post('/reproduccion',$this->value($f,$calf,'destete',today()->toDateString()))->assertRedirect();
+        $this->assertSame('sin_historial',app(\App\Services\ReproductionService::class)->checkHistory($a,$calf)['estado']);
+        $this->post('/reproduccion',$this->value($f,$calf,'monta',today()->toDateString()))->assertSessionHasErrors('animal_id');
+    }
     public function test_reproductive_states_authorization_history_and_estimated_calendar():void{
         [$a,$b,$f,$g,$cow,$male,$foreign]=$this->fixtures();$this->actingAs($a);
         $date=today()->subDays(45)->toDateString();$input=$this->value($f,$cow,'monta',$date);

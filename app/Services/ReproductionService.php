@@ -17,13 +17,15 @@ final class ReproductionService {
         }
         $data=Validator::make($input,['finca_id'=>'required|integer|min:1','animal_id'=>'required|integer|min:1','padre_id'=>'nullable|integer|min:1',
             'tipo'=>['required',Rule::in(array_keys(ReproductionCycle::TYPES))],'fecha'=>'required|date_format:Y-m-d|before_or_equal:today',
-            'resultado'=>'nullable|in:positivo,negativo','dias_gestacion'=>'required|integer|between:240,310','fecha_control'=>'nullable|date_format:Y-m-d|after_or_equal:fecha',
+            'resultado'=>'nullable|in:positivo,negativo','sin_servicio_registrado'=>'sometimes|boolean','dias_gestacion'=>'required|integer|between:240,310','fecha_control'=>'nullable|date_format:Y-m-d|after_or_equal:fecha',
             'observaciones'=>'nullable|string|max:20000','crias'=>'nullable|array|max:10','crias.*'=>'array:record_uuid,numero,nombre,sexo,raza,peso_actual,potrero_uuid',
             'crias.*.record_uuid'=>'required|uuid|distinct','crias.*.numero'=>'nullable|string|max:100','crias.*.nombre'=>'nullable|string|max:255','crias.*.sexo'=>'required|in:macho,hembra',
             'crias.*.raza'=>'nullable|string|max:100','crias.*.peso_actual'=>'nullable|numeric|between:0,9999.99','crias.*.potrero_uuid'=>'nullable|uuid'])->validate();
         $farm=Finca::delUsuario($user->id)->lockForUpdate()->findOrFail($data['finca_id']);
         $animal=Animal::where('user_id',$user->id)->whereHas('finca',fn($q)=>$q->delUsuario($user->id))->lockForUpdate()->findOrFail($data['animal_id']);
-        if($animal->sexo!=='hembra'||!in_array($animal->tipo,['vaca','novilla'],true))throw ValidationException::withMessages(['animal_id'=>'Selecciona una hembra reproductora (vaca o novilla).']);
+        if($data['tipo']!=='destete'&&($animal->sexo!=='hembra'||!in_array($animal->tipo,['vaca','novilla'],true)))throw ValidationException::withMessages(['animal_id'=>'Selecciona una hembra reproductora (vaca o novilla); los destetes se registran sobre la cría.']);
+        $data['sin_servicio_registrado']??=false;
+        if($data['sin_servicio_registrado']&&!in_array($data['tipo'],['diagnostico','parto','aborto'],true))throw ValidationException::withMessages(['sin_servicio_registrado'=>'El registro inicial sin servicio se utiliza únicamente en diagnóstico, parto o aborto.']);
         if($record&&($record->animal_id!==$animal->id||$record->finca_id!==$farm->id))throw ValidationException::withMessages(['animal_id'=>'El animal y la finca originales se conservan.']);
         if((!$record||$record->fecha->format('Y-m-d')!==$data['fecha'])&&(!$farm->activa||$animal->estado!=='activo'||$animal->finca_id!==$farm->id))throw ValidationException::withMessages(['fecha'=>'Para registrar o reprogramar, el animal debe estar activo en la finca seleccionada. Conserva la fecha del historial trasladado.']);
         if($animal->fecha_nacimiento&&$animal->fecha_nacimiento->format('Y-m-d')>$data['fecha'])throw ValidationException::withMessages(['fecha'=>'El evento no puede ocurrir antes del nacimiento del animal.']);

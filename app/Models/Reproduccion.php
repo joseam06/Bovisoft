@@ -5,8 +5,8 @@ use App\Models\Concerns\SyncsWorkspace;
 class Reproduccion extends Model {
     use SoftDeletes,SyncsWorkspace;
     protected $table='reproducciones';
-    protected $fillable=['user_id','finca_id','animal_id','padre_id','codigo','tipo','fecha','resultado','dias_gestacion','fecha_control','crias','observaciones'];
-    protected $casts=['fecha'=>'date','fecha_control'=>'date','dias_gestacion'=>'integer','crias'=>'array'];
+    protected $fillable=['user_id','finca_id','animal_id','padre_id','codigo','tipo','fecha','resultado','dias_gestacion','fecha_control','crias','observaciones','sin_servicio_registrado'];
+    protected $casts=['fecha'=>'date','fecha_control'=>'date','dias_gestacion'=>'integer','crias'=>'array','sin_servicio_registrado'=>'boolean'];
     public function finca(){return $this->belongsTo(Finca::class);}
     public function animal(){return $this->belongsTo(Animal::class);}
     public function padre(){return $this->belongsTo(Animal::class,'padre_id');}

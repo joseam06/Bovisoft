@@ -5,5 +5,6 @@ assert.equal(reproductiveState(events,'2026-02-10').estado,'gestante');assert.eq
 assert.throws(()=>reproductiveState([...events,{tipo:'monta',fecha:'2026-03-01'}],'2026-10-01',true));
 assert.equal(reproductiveState([...events,{tipo:'parto',fecha:'2026-10-01'}],'2026-10-02',true).estado,'posparto');
 assert.equal(reproductiveState([],'2026-10-01').estado,'sin_historial');
+const baseline=reproductiveState([{tipo:'diagnostico',fecha:'2026-01-01',resultado:'positivo',sin_servicio_registrado:true}],'2026-02-01',true);assert.equal(baseline.estado,'gestante');assert.equal(baseline.parto_estimado,null);assert.equal(reproductiveState([{tipo:'destete',fecha:'2026-01-01'}],'2026-02-01',true).estado,'sin_historial');
 const model={animales:{}};projectCalves(model,[{module:'reproduccion',type:'create',data:{animal_uuid:'mother',finca_uuid:'farm',fecha:'2026-10-01',crias:[{record_uuid:'baby',sexo:'hembra'}]}}]);assert.equal(model.animales.baby.madre_uuid,'mother');assert.equal(model.animales.baby.tipo,'ternero');
 console.log('PASS transiciones, estimaciones, ausencia de datos y proyección de crías.');
