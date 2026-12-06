@@ -42,8 +42,9 @@ function startWorkspace() {
     let queueSignature = '', archiveSignature = '';
     const unchanged = Symbol('unchanged workspace');
     let searchControl;
+    let projectionSource, projectionModel, projectionDay;
     function installSearch(){searchControl=globalSearch({
-        local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue};},
+        local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue,complete:data.references.complete_modules};},
         online:connected,
         validate:async expected=>{const current=await (await workspaceStore()).security();if(current.pendingLogout||!current.accountId||expected!==undefined&&String(expected)!==current.accountId)throw new Error('La cuenta cambió.');if(key)await assertAccount();},
         navigate:async row=>{const path=row.path+(row.uuid?'?encontrado='+encodeURIComponent(row.uuid):'');if(!connected()){navigate(path);showSearchTarget();}else location.assign(path);},
@@ -200,6 +201,8 @@ function startWorkspace() {
         }
     }
     function projected(source = data) {
+        const day=localDate();
+        if(source===data&&projectionSource===source&&projectionDay===day)return projectionModel;
         const result = structuredClone(source.base);
         for (const op of source.queue) {
             const previous = result[op.module][op.record_uuid] || op.before || {};
@@ -217,7 +220,9 @@ function startWorkspace() {
             const expense=result.egresos[op.record_uuid],health=result.salud[expense?.salud_uuid];if(health)health.version++;
         }
         for(const health of Object.values(result.salud||{}))health.egreso_vinculado=Object.values(result.egresos||{}).some(e=>!e.deleted&&e.salud_uuid===health.record_uuid);
-        return enrich(result);
+        const model=enrich(result);
+        if(source===data){projectionSource=source;projectionDay=day;projectionModel=model;}
+        return model;
     }
     function findRecord(module,id,source=data) {
         if(!source)return null;

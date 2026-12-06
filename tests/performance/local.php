@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\FincasApplication;
 use Tests\Support\PerformanceDataset;
 
-$registry = sys_get_temp_dir().'/bovisoft-performance-runtime.json';
+$runtime = getenv('BOVISOFT_TEST_RUNTIME') ?: 'bovisoft-performance-runtime.json';
+if(!preg_match('/^bovisoft-[a-z-]+-runtime\.json$/',$runtime))throw new RuntimeException('Registro local no válido');
+$registry = sys_get_temp_dir().'/'.$runtime;
 $action = $argv[1] ?? '';
 if (PHP_SAPI === 'cli' && $action === 'prepare') {
     if (file_exists($registry)) {
@@ -50,7 +52,9 @@ if (PHP_SAPI === 'cli-server') {
 putenv('BOVISOFT_TEST_ENGINE='.$engine);
 putenv('BOVISOFT_TEST_DATABASE='.$name);
 $app = FincasApplication::create();
-config(['app.env' => 'local', 'app.url' => 'http://127.0.0.1:8097', 'session.driver' => 'database', 'session.cookie' => 'bovisoft_perf_only']);
+$testUrl=getenv('BOVISOFT_TEST_URL')?:'http://127.0.0.1:8097';
+if(!preg_match('~^http://127\.0\.0\.1:[0-9]{4,5}$~',$testUrl))throw new RuntimeException('Solo URL local');
+config(['app.env' => 'local', 'app.url' => $testUrl, 'session.driver' => 'database', 'session.cookie' => 'bovisoft_perf_only']);
 if (PHP_SAPI === 'cli-server') $app->instance('env', 'local');
 if (PHP_SAPI === 'cli') {
     if ($action === 'search-fixture') {
