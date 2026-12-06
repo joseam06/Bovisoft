@@ -2,11 +2,11 @@
 import os,re,json
 from playwright.sync_api import sync_playwright,expect
 import automatic,consolidation
-BASE='http://127.0.0.1:8097';automatic.BASE=consolidation.BASE=BASE
+BASE=os.environ.get('BOVISOFT_TEST_URL','http://127.0.0.1:8097');automatic.BASE=consolidation.BASE=BASE
 with sync_playwright() as p:
     engine=os.environ.get('BOVISOFT_TEST_BROWSER','chromium');assert engine in ['chromium','firefox']
     browser=getattr(p,engine).launch(headless=True);ctx=browser.new_context(viewport={'width':1440,'height':900},service_workers='allow')
-    ctx.route(re.compile(r'^https?://(?!127\.0\.0\.1:8097(?:/|$))'),lambda r:r.abort())
+    ctx.route(re.compile(r'^https?://(?!'+re.escape(BASE.split('://',1)[1])+r'(?:/|$))'),lambda r:r.abort())
     page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(BASE+'/login',wait_until='networkidle');page.locator('[name=email]').fill('performance@example.test');page.locator('[name=password]').fill(os.environ['BOVISOFT_BROWSER_TEST_PASSWORD']);page.locator('form[action$="/login"] button[type=submit]').click();page.wait_for_url('**/dashboard')
     page.wait_for_function('document.body.dataset.offlineWarm==="true"',timeout=150000)
