@@ -120,6 +120,8 @@
     </style>
 
 
+    @include('landing.styles')
+
     <!-- Datos estructurados SEO -->
     @verbatim
     <script type="application/ld+json">
@@ -189,6 +191,10 @@
                     Características
                     <span class="absolute bottom-0 left-0 w-0 h-0.5 bg-red-600 group-hover:w-full transition-all"></span>
                 </a>
+                <a href="#sin-conexion" class="hover:text-red-600 transition-colors relative group">
+                    Sin conexión
+                    <span class="absolute bottom-0 left-0 w-0 h-0.5 bg-red-600 group-hover:w-full transition-all"></span>
+                </a>
                 <a href="#contacto" class="hover:text-red-600 transition-colors relative group">
                     Contacto
                     <span class="absolute bottom-0 left-0 w-0 h-0.5 bg-red-600 group-hover:w-full transition-all"></span>
@@ -202,247 +208,7 @@
     </header>
 
    
-    <!-- HERO -->
-    <section id="inicio" class="pt-32 pb-24 bg-gradient-to-r from-red-700 to-black text-white relative overflow-hidden">
-        <!-- Decorative elements -->
-        <div class="absolute top-20 right-10 w-72 h-72 bg-red-600/10 rounded-full blur-3xl"></div>
-        <div class="absolute bottom-10 left-10 w-96 h-96 bg-red-900/10 rounded-full blur-3xl"></div>
-        
-        <div class="max-w-7xl mx-auto grid md:grid-cols-2 gap-12 items-center px-6 relative z-10">
-            <div class="space-y-6">
-                <div class="inline-block px-4 py-2 bg-white/10 backdrop-blur-sm rounded-full text-sm font-semibold border border-white/20">
-                    🐄 Solución integral para ganaderos
-                </div>
-                <h1 class="text-6xl md:text-7xl font-black leading-tight">
-                    Software <span class="stat-number">inteligente</span> de gestión ganadera
-                </h1>
-                <p class="text-xl text-red-50 leading-relaxed">
-                    Bovisoft te permite gestionar tus fincas, animales, potreros, salud, producción y finanzas desde una sola plataforma, con y sin conexión a Internet.
-                </p>
-                <div class="flex flex-wrap gap-4 pt-4">
-                    <button type="button" data-open="register"
-                        class="px-8 py-4 bg-white text-red-900 font-bold rounded-xl shadow-2xl hover:shadow-red-500/50 hover:scale-105 transition-all">
-                        Comenzar ahora →
-                    </button>
-                    <a href="#beneficios"class="px-8 py-4 bg-red-900 border-2 border-red-400/40 text-white font-bold rounded-xl shadow-2xl hover:shadow-red-500/50 hover:scale-105 transition-all">
-                        <i class="fas fa-info-circle mr-2"></i>Ver más
-                    </a>
-                   
-                </div>
-                
-                <!-- Stats -->
-                <div class="grid grid-cols-3 gap-6 pt-8 border-t border-white/20">
-                    <div>
-                        <div class="text-3xl font-bold">100+</div>
-                        <div class="text-sm text-red-100">Fincas activas</div>
-                    </div>
-                    <div>
-                        <div class="text-3xl font-bold">5K+</div>
-                        <div class="text-sm text-red-100">Animales registrados</div>
-                    </div>
-                    <div>
-                        <div class="text-3xl font-bold">99%</div>
-                        <div class="text-sm text-red-100">Satisfacción</div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="hidden md:block relative">
-                <div class="absolute inset-0 bg-gradient-to-r from-red-600/20 to-transparent rounded-3xl transform rotate-3"></div>
-                <img src="/images/ganaderia.jpg" alt="Ganadería" class="relative rounded-3xl shadow-2xl transform -rotate-2 hover:rotate-0 transition-transform duration-500" />
-            </div>
-        </div>
-    </section>
-    
-
-    <!-- Separador -->
-    <div class="section-divider my-8"></div>
-    <!-- BENEFICIOS -->   
-    <!-- pt (espacio debajo del separador o inicio de la seccion) --> <!-- pt (espacio antes del separador o final de la seccion) -->                   
-    <section id="beneficios" class="pt-20 pb-20 bg-gradient-to-r from-red-700 to-black text-white relative overflow-hidden">
-
-    <div class="py-16 bg-white/10 backdrop-blur-sm mx-4 md:mx-8 rounded-3xl border-2 border-white/20 shadow-2xl">
-        <div class="max-w-7xl mx-auto px-6">
-
-            <div class="text-center mb-16">
-                <span class="inline-block px-4 py-2 bg-red-100 text-red-800 rounded-full text-base font-semibold mb-4">
-                    Ventajas competitivas
-                </span>
-                <h2 class="text-4xl md:text-5xl font-bold text-white mb-4">¿Por qué usar Bovisoft?</h2>
-                <p class="text-xl text-gray-300 max-w-2xl mx-auto">
-                    Tecnología al servicio de los ganaderos y pequeños productores rurales, incluso en zonas con conectividad limitada.
-                </p>
-            </div>
-            
-            <div class="grid md:grid-cols-3 gap-8">
-                <div class="p-8 bg-gradient-to-br from-green-50 to-emerald-50 rounded-2xl card-hover border border-green-100">
-                    <div class="w-16 h-16 bg-gradient-to-br from-green-600 to-green-500 rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                    </div>
-                    <h4 class="text-2xl font-bold mb-3 text-gray-900">Fácil de usar</h4>
-                    <p class="text-gray-700 leading-relaxed">
-                        Una interfaz intuitiva que cualquier administrador puede manejar sin capacitación compleja. Diseñada pensando en el usuario.
-                    </p>
-                </div>
-                
-                <div class="p-8 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl card-hover border border-blue-100">
-                    <div class="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-500 rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                        </svg>
-                    </div>
-                    <h4 class="text-2xl font-bold mb-3 text-gray-900">Control total</h4>
-                    <p class="text-gray-700 leading-relaxed">
-                        Registro completo de animales, salud, nacimientos, producción y ventas. Todo centralizado en un solo sistema.
-                    </p>
-                </div>
-                
-                <div class="p-8 bg-gradient-to-br from-purple-50 to-pink-50 rounded-2xl card-hover border border-purple-100">
-                    <div class="w-16 h-16 bg-gradient-to-br from-purple-600 to-purple-500 rounded-2xl flex items-center justify-center mb-6 shadow-lg">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                        </svg>
-                    </div>
-                    <h4 class="text-2xl font-bold mb-3 text-gray-900">Reportes inteligentes</h4>
-                    <p class="text-gray-700 leading-relaxed">
-                        Obtén información en tiempo real para tomar mejores decisiones basadas en datos actualizados y precisos.
-                    </p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Separador -->
-    <div class="section-divider my-8"></div>
-
-    <!-- CARACTERISTICAS -->
-        <section id="caracteristicas" class="pt-20 pb-20 bg-gradient-to-r from-red-700 to-black text-white relative overflow-hidden">
-
-    <div class="py-16 bg-white/10 backdrop-blur-sm mx-4 md:mx-8 rounded-3xl border-2 border-white/20 shadow-2xl">
-        <div class="max-w-7xl mx-auto px-6">
-        <div class="text-center mb-16">
-            <span class="inline-block px-4 py-2 bg-red-100 text-red-800 rounded-full text-base font-semibold mb-4">
-                Características principales
-            </span>
-                <h2 class="text-4xl md:text-5xl font-bold text-white mb-4">Funciones de Bovisoft</h2>
-                <p class="text-xl text-gray-300 max-w-2xl mx-auto">
-                    Todas las herramientas que necesitas para la administración de fincas ganaderas y el control de tu ganado bovino.
-                </p>
-            </div>
-            
-            <div class="grid md:grid-cols-2 gap-12 items-center">
-                <div class="space-y-6">
-                    <div class="flex items-start group">
-                        <span class="feature-icon">📋</span>
-                        <div>
-                            <h5 class="text-xl font-bold text-white mb-2">Registro de ganado</h5>
-                            <p class="text-gray-300">Control detallado de cada animal con historial completo</p>
-                        </div>
-                    </div>
-                    
-                    <div class="flex items-start group">
-                        <span class="feature-icon">💉</span>
-                        <div>
-                            <h5 class="text-xl font-bold text-white mb-2">Gestión de salud y vacunación</h5>
-                            <p class="text-gray-300">Seguimiento de tratamientos y calendario de vacunas</p>
-                        </div>
-                    </div>
-                    
-                    <div class="flex items-start group">
-                        <span class="feature-icon">🥛</span>
-                        <div>
-                            <h5 class="text-xl font-bold text-white mb-2">Control de producción lechera</h5>
-                            <p class="text-gray-300">Monitoreo diario de producción por animal</p>
-                        </div>
-                    </div>
-                    
-                    <div class="flex items-start group">
-                        <span class="feature-icon">💰</span>
-                        <div>
-                            <h5 class="text-xl font-bold text-white mb-2">Registro de ventas y compras</h5>
-                            <p class="text-gray-300">Control financiero completo de tu operación</p>
-                        </div>
-                    </div>
-                    
-                    <div class="flex items-start group">
-                        <span class="feature-icon">📊</span>
-                        <div>
-                            <h5 class="text-xl font-bold text-white mb-2">Dashboard intuitivo</h5>
-                            <p class="text-gray-300">Visualiza toda tu información de un vistazo</p>
-                        </div>
-                    </div>
-                    
-                </div>
-                
-              <div class="relative">
-    <div class="absolute inset-0 bg-gradient-to-r from-red-400 to-purple-300/55 rounded-2xl blur-2xl"></div>
-    <div class="absolute inset-0 bg-gradient-to-r from-red-800 to-transparent rounded-3xl transform rotate-3"></div>
-    <img src="{{ asset('images/caracteristicas.png') }}" 
-         class="relative rounded-3xl shadow-2xl border-4 border-white w-full h-auto object-cover transform -rotate-2 hover:rotate-0 transition-transform duration-500" 
-         alt="Dashboard BoviSoft - Gestión Ganadera" 
-         loading="lazy" />
-</div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Separador -->
-    <div class="section-divider my-8"></div>
-
-    <!-- CONTACTO -->
-        <section id="contacto" class="pt-20 pb-16 bg-gradient-to-r from-red-700 to-black text-white relative overflow-hidden">
-        <div class="py-16 bg-white/10 backdrop-blur-sm mx-4 md:mx-8 rounded-3xl border-2 border-white/20 shadow-2xl">
-      
-        <div class="max-w-4xl mx-auto px-6 text-center">
-            <div class="inline-block px-4 py-2 bg-green-100 text-green-800 rounded-full text-sm font-semibold mb-6">
-                ¿Listo para comenzar?
-            </div>
-            <h2 class="text-4xl md:text-5xl font-bold mb-6 text-white">Contáctanos</h2>
-            <p class="text-xl text-gray-300 mb-10">
-                ¿Tienes dudas? ¿Quieres una demo? Estamos listos para ayudarte a transformar tu gestión ganadera.
-            </p>
-            <a href="mailto:contacto@bovisoft.site"
-               class="inline-block px-10 py-4 bg-gradient-to-r from-green-600 to-green-500 text-white font-bold rounded-xl shadow-xl hover:shadow-2xl hover:from-green-700 hover:to-green-600 transition-all transform hover:scale-105">
-                📧 Enviar correo
-            </a>
-            
-            <!-- Contact cards -->
-            <div class="grid md:grid-cols-3 gap-6 mt-16">
-                <div class="p-6 bg-gray-50 rounded-xl border border-gray-200">
-                    <div class="text-3xl mb-3">📞</div>
-                    <h5 class="font-bold text-gray-900 mb-2">Teléfono</h5>
-                    <p class="text-gray-600">+57 321 761 7349</p>
-                </div>
-                <div class="p-6 bg-gray-50 rounded-xl border border-gray-200">
-                    <div class="text-3xl mb-3">✉️</div>
-                    <h5 class="font-bold text-gray-900 mb-2">Email</h5>
-                    <p class="text-gray-600">contacto@bovisoft.site</p>
-                </div>
-                <div class="p-6 bg-gray-50 rounded-xl border border-gray-200">
-                    <div class="text-3xl mb-3">📍</div>
-                    <h5 class="font-bold text-gray-900 mb-2">Ubicación</h5>
-                    <p class="text-gray-600">Montería, Colombia</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Separador -->
-    <div class="section-divider my-8"></div>
-
-    <!-- FOOTER -->
-    <footer class="py-12 bg-black/60 backdrop-blur-md text-white text-center border-t-4 border-white/20">
-        <div class="max-w-7xl mx-auto px-6">
-            <div class="flex items-center justify-center gap-1 mb-4">
-                <img src="/images/logowhite.png" alt="Logo Bovisoft" class="w-8 h-8 object-contain" />
-                <span class="font-bold text-lg">BoviSoft</span>
-            </div>
-            <p class="text-gray-400">© 2025 BoviSoft - Gestión Ganadera Inteligente</p>
-            <p class="text-sm text-gray-500 mt-2">Desarrollado para ganaderos colombianos</p>
-        </div>
-    </footer>
+    @include('landing.content')
 
     <!-- OVERLAY AUTH MEJORADO -->
     <div id="authOverlay" role="dialog" aria-modal="true" aria-label="Acceso a BoviSoft" class="fixed inset-0 z-[999] hidden" aria-hidden="true">
