@@ -16,6 +16,8 @@ final class PwaTest extends FincasTestCase
         $this->assertSame('/',$manifest['id']);
         $this->assertSame('/',$manifest['scope']);
         $this->assertSame('standalone',$manifest['display']);
+        $this->assertSame('#ffffff',$manifest['background_color']);
+        $this->assertSame('#991b1b',$manifest['theme_color']);
         $this->assertSame('/dashboard?source=pwa',$manifest['start_url']);
         $assets=$this->getJson('/offline/asset-manifest')->assertOk()->json('urls');
         $this->assertContains('/manifest.webmanifest',$assets);
