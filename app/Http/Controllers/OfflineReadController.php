@@ -44,6 +44,9 @@ class OfflineReadController extends Controller
         $visited = [];
         $urls = array_merge($urls, ['/manifest.webmanifest','/images/pwa/icon-192.png','/images/pwa/icon-512.png',
             '/images/pwa/maskable-192.png','/images/pwa/maskable-512.png','/images/pwa/apple-touch-icon.png']);
+        $urls = array_merge($urls, ['/vendor/leaflet/leaflet.js', '/vendor/leaflet/leaflet.css',
+            '/vendor/leaflet/images/marker-icon.png', '/vendor/leaflet/images/marker-icon-2x.png', '/vendor/leaflet/images/marker-shadow.png',
+            '/vendor/leaflet/images/layers.png', '/vendor/leaflet/images/layers-2x.png']);
         $visit = function ($key) use (&$visit, &$visited, &$urls, $manifest) {
             if (isset($visited[$key])) {
                 return;

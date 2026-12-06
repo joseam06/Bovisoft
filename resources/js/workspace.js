@@ -12,6 +12,7 @@ import {cents,format as formatMoney} from './sync/money';
 import {assembleSnapshot} from './sync/snapshot';
 import {collectionPages} from './sync/collection-pages';
 import {globalSearch} from './global-search';
+import {clearDashboardMap} from './dashboard-map';
 import {calendarRange,renderCalendar} from './calendar';
 import {localCalendarEvents,validateActivity,hydrateActivity} from './calendar-records';
 import {projectCalves,validateReproduction,hydrateReproduction,hydrateAnimalReproduction,calfValues} from './reproduction';
@@ -143,6 +144,7 @@ function startWorkspace() {
         return result.views;
     }
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
+        clearDashboardMap(main);
         searchControl?.clear();
         applyProfile(null);
         key = null; data = null; editing = null; clearTimeout(syncTimer); active = false; uploading = false;
@@ -254,7 +256,7 @@ function startWorkspace() {
         if(live){
             const originals=element.querySelectorAll('canvas');
             clone.querySelectorAll('canvas').forEach((canvas,i)=>{
-                if(['distribucionChart','produccionChart','chartProduccion'].includes(canvas.id))return;
+                if(['distribucionChart','produccionChart','chartProduccion'].includes(canvas.id)||canvas.closest('[data-smart-chart]'))return;
                 try{const img=document.createElement('img');img.src=originals[i].toDataURL();img.alt='Gráfica guardada';img.className=canvas.className;canvas.replaceWith(img);}catch{canvas.remove();}
             });
         }
@@ -361,6 +363,7 @@ function startWorkspace() {
         const controls=!force?[...main.querySelectorAll('#busqueda,#buscar-finca,#filtro-tipo,#filtro-finca,#filtro-estado,#ordenar')].map(input=>[input.id,input.value]):[];
         main.querySelectorAll('canvas').forEach(canvas=>window.Chart?.getChart(canvas)?.destroy());
         if(main.dataset.cachedPath!==path){delete main.dataset.chartDays;main.dataset.cachedPath=path;}
+        clearDashboardMap(main);
         main.id='workspace-main';main.innerHTML=cached.html;document.title=cached.title;document.body.dataset.offlineRendered='true';
         main.dataset.offlineModule=cached.module;main.dataset.offlineRecord=cached.uuid;
         if(row){if(['potreros','produccion','salud','ingresos','egresos'].includes(cached.module))hydrateModule(main,cached.module,row,projected(),data.views,path);else hydrateFields(row);}
@@ -463,7 +466,7 @@ function startWorkspace() {
         const counts={Total:animals.length,'Total Animales':animals.length,'Total Fincas':farms.length,'Fincas Activas':farms.filter(f=>f.activa).length,'Área Total':farms.reduce((sum,f)=>sum+Number(f.area||0),0).toFixed(1),Vacas:animals.filter(a=>a.tipo==='vaca').length,Toros:animals.filter(a=>a.tipo==='toro').length,Novillas:animals.filter(a=>a.tipo==='novilla').length,Terneros:animals.filter(a=>a.tipo==='ternero').length};
         main.querySelectorAll('p').forEach(label=>{const value=counts[label.textContent.trim()];if(value!==undefined&&label.nextElementSibling?.tagName==='H3')label.nextElementSibling.textContent=value;});
         if(main.querySelector('#contador-fincas-card'))main.querySelector('#contador-fincas-card').textContent=farms.filter(f=>f.activa).length;
-        if(path==='/dashboard')updateDashboard(main,model,data);
+        if(path==='/dashboard')updateDashboard(main,model,data,vault.accountId);
         return true;
     }
     function hydrateNormalForm(row,module) {
@@ -929,7 +932,7 @@ function startWorkspace() {
                     if(!applied){delta={has_more:true};continue;}
                     if(delta.changes.length && /^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname)){
                         if(location.pathname==='/perfil'&&!localView&&!shell){hydrateProfile();continue;}
-                        if(location.pathname==='/dashboard'&&!localView&&!shell){hydrateCollection('/dashboard');continue;}
+                        if(location.pathname==='/dashboard'){hydrateCollection('/dashboard');continue;}
                         const form=main.querySelector('form'), nativeEdit=!localView&&!shell&&/\/edit$/.test(location.pathname);
                         if(nativeEdit){
                             // Keep online form listeners and map instances alive. A dirty
@@ -1013,6 +1016,15 @@ function startWorkspace() {
     },true);
     window.addEventListener('popstate',()=>{if(!connected()||localView){editing=null;renderRoute(true);}});
     window.addEventListener('offline',()=>{connectionLost=true;clearTimeout(syncTimer);enableOfflineForm();indicator();});
+    window.addEventListener('bovi:dashboard-preferences',event=>{
+        if(!key||!data||!active)return;
+        event.preventDefault();
+        (async()=>{
+            const row=Object.values(projected().perfil||{}).find(r=>!r.deleted);if(!row)throw new Error('El perfil local aún no está disponible. Reconecta para completar la preparación.');
+            if(row.version!==event.detail.version)throw new Error('Tu tablero cambió en otra pestaña. Revisa las preferencias actuales antes de guardar; tu selección se conserva.');
+            await queueValues('perfil',row,{dashboard_preferences:event.detail.preferences});dirtyForms.delete(event.detail.form);event.detail.resolve();if(location.pathname==='/dashboard')hydrateCollection('/dashboard');schedule(250);
+        })().catch(f=>event.detail.reject(f.message));
+    });
     window.addEventListener('bovi:before-reload',event=>{
         if(uploading||preparing||[...main.querySelectorAll('form')].some(form=>dirtyForms.has(form)))event.preventDefault();
     });
@@ -1027,7 +1039,7 @@ function startWorkspace() {
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key)assertAccount().then(()=>schedule(0)).catch(f=>error(f.message));});
     channel?.addEventListener('message',async event=>{
         if(!key||event.data.accountId!==vault.accountId)return;
-        try{await assertAccount();await restore();renderControls();if(localView)renderRoute(false);}catch{lock();}
+        try{await assertAccount();await restore();renderControls();if(location.pathname==='/dashboard')hydrateCollection('/dashboard');else if(localView)renderRoute(false);}catch{lock();}
     });
     async function boot() {
         if(bootPromise&&muted)return bootPromise;

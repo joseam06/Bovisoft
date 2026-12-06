@@ -1,6 +1,6 @@
-import {localDate,addDays} from './module-views';
+import {localDate,addDays} from './module-views.js';
 import {localCalendarEvents} from '../calendar-records.js';
-export function alerts(model,catalog,today=localDate()){
+export function alerts(model,catalog,today=localDate(),planningEvents=null){
     if(!catalog?.rules)return [];
     const found=new Map(),dateLabel=d=>d.split('-').reverse().join('/');
     for(const r of Object.values(model.salud||{})){
@@ -22,7 +22,7 @@ export function alerts(model,catalog,today=localDate()){
         const fields={nombre:p.nombre,fecha:dateLabel(date)},text=t=>t.replace(/\{(\w+)\}/g,(_,k)=>fields[k]||'');
         const row={id:'pot-rotacion-'+p.record_uuid,tipo:'rotacion',nivel:catalog.rotation.level,titulo:text(catalog.rotation.title),descripcion:text(catalog.rotation.description),animal:p.nombre,finca:model.fincas[p.finca_uuid]?.nombre||'Sin finca',fecha:fields.fecha,url:'/potreros/'+(p.id||p.record_uuid),categoria:null,icono:'fa-arrows-rotate',color:'yellow'};found.set(row.id,row);
     }
-    for(const event of localCalendarEvents(model,{desde:addDays(today,-30),hasta:addDays(today,14)},new URLSearchParams())){
+    for(const event of planningEvents??localCalendarEvents(model,{desde:addDays(today,-30),hasta:addDays(today,14)},new URLSearchParams())){
         if(!event.key.startsWith('actividades:')&&!event.key.startsWith('reproduccion:')||!['pendiente','vencida'].includes(event.estado))continue;
         const row={id:'plan-'+event.key,tipo:event.categoria,nivel:event.fecha<today?'urgente':'info',titulo:event.titulo,descripcion:event.fecha+' · '+(event.hora||'Todo el día'),animal:'Actividad ganadera',finca:'Consulta el registro de origen',fecha:dateLabel(event.fecha),salud_id:null,url:event.url,categoria:null,icono:event.categoria==='reproduccion'?'fa-dna':'fa-calendar-days',color:'red'};found.set(row.id,row);
     }

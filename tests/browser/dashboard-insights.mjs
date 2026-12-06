@@ -1,0 +1,9 @@
+import assert from 'node:assert/strict';
+import {dashboardFilters,dashboardInsights} from '../../resources/js/dashboard-insights.js';
+const farm={id:1,record_uuid:'farm',activa:true,nombre:'Finca ficticia'},other={id:2,record_uuid:'other',activa:true,nombre:'Otra finca'},a={id:1,record_uuid:'animal',finca_uuid:'farm',estado:'activo',sexo:'hembra',tipo:'vaca',created_at:'2026-12-06T09:00:00-05:00'},model={fincas:{farm,other},animales:{animal:a},potreros:{},produccion:{p:{record_uuid:'p',finca_uuid:'farm',animal_uuid:'animal',fecha:'2026-12-06',litros:'13.20'}},ingresos:{i:{record_uuid:'i',finca_uuid:'farm',fecha:'2026-12-06',monto:'100.10'},x:{record_uuid:'x',finca_uuid:'other',fecha:'2026-12-06',monto:'9999.00'}},egresos:{e:{record_uuid:'e',finca_uuid:'farm',fecha:'2026-12-06',monto:'40.02'}},salud:{},reproduccion:{},actividades:{}};
+const f=dashboardFilters(new URLSearchParams({finca_id:'1',periodo:'dia'}),'2026-12-06',model),s=dashboardInsights(model,f,{rules:[],types:{},rotation:{max:7}});
+assert.equal(s.money.neto,'60.08');assert.equal(s.counts.produccion,'13.20');assert.equal(s.counts.animales,1);assert.equal(s.counts.fincas,1);assert.equal(s.reproduction.tasa,null);assert.equal(s.buckets['2026-12-06'].altas,1);assert.equal(s.previous.has_data,false);
+model.produccion.p.litros='14.20';assert.equal(dashboardInsights(model,f,{rules:[],types:{},rotation:{max:7}}).counts.produccion,'14.20');
+model.animales.baby={record_uuid:'baby',finca_uuid:'farm',estado:'activo',sexo:'macho',tipo:'ternero'};assert.equal(dashboardInsights(model,f,{rules:[],types:{},rotation:{max:7}}).counts.animales,2);
+assert.throws(()=>dashboardFilters(new URLSearchParams({periodo:'custom',desde:'2026-99-02',hasta:'2026-12-06'}),'2026-12-06',model));assert.throws(()=>dashboardFilters(new URLSearchParams({finca_id:'private'}),'2026-12-06',model));
+console.log('PASS Dashboard: filtros, importes exactos, registros locales, ausencia de datos y límites de fecha.');

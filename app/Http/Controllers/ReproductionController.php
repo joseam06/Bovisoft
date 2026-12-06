@@ -15,7 +15,7 @@ class ReproductionController extends Controller {
         $paddocks=Potrero::where('user_id',$owner)->whereHas('finca',fn($q)=>$q->delUsuario($owner))->get();
         return ['fincas'=>$farms,'animales'=>$animals,'tipos'=>ReproductionCycle::TYPES,'estados'=>ReproductionCycle::STATES,'model'=>['fincas'=>WorkspaceJournal::serializeMany($farms),'animales'=>WorkspaceJournal::serializeMany($animals),'potreros'=>WorkspaceJournal::serializeMany($paddocks),'reproduccion'=>WorkspaceJournal::serializeMany($events)]];
     }
-    private function record(Request $r,string $key):Reproduccion{return app(WorkspaceRecords::class)->find($r->user(),'reproduccion',$key,uuid:!ctype_digit($key));}
+    private function record(Request $r,string $key):Reproduccion{abort_unless(ctype_digit($key)?filter_var($key,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])!==false:\Illuminate\Support\Str::isUuid($key),404);return app(WorkspaceRecords::class)->find($r->user(),'reproduccion',$key,uuid:!ctype_digit($key));}
     public function index(Request $r){return view('reproduccion.index',$this->data($r));}
     public function report(Request $r){return view('reproduccion.index',$this->data($r)+['reproductionReport'=>true]);}
     public function create(Request $r){return view('reproduccion.form',$this->data($r)+['registro'=>null]);}

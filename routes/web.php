@@ -41,6 +41,7 @@ Route::middleware([
     'verified',
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/dashboard/preferencias',[App\Http\Controllers\DashboardController::class,'preferences'])->name('dashboard.preferences');
     Route::middleware(\App\Http\Middleware\PushAccountBoundary::class)->group(function(){
     Route::get('/perfil/notificaciones/estado',[App\Http\Controllers\PushSettingsController::class,'status'])->name('push.status');
     Route::post('/perfil/notificaciones/preferencias',[App\Http\Controllers\PushSettingsController::class,'preferences'])->middleware('throttle:30,1')->name('push.preferences');

@@ -70,7 +70,8 @@ class WorkspaceRecords
             }
             if ($module === 'perfil') {
                 if ($type !== 'update') throw ValidationException::withMessages(['perfil'=>'Solo se admite actualizar el nombre de la cuenta activa.']);
-                $data = Validator::make($input, ['name'=>'required|string|max:255','email'=>'prohibited','password'=>'prohibited','current_password'=>'prohibited','photo'=>'prohibited'])->validate();
+                $data = Validator::make($input, ['name'=>'required_without:dashboard_preferences|prohibited_with:dashboard_preferences|string|max:255','dashboard_preferences'=>'sometimes|array:widgets,focus','email'=>'prohibited','password'=>'prohibited','current_password'=>'prohibited','photo'=>'prohibited'])->validate();
+                if(array_key_exists('dashboard_preferences',$data)){$record->dashboard_preferences=DashboardPreferences::validate($data['dashboard_preferences']);$record->save();return $record;}
                 $user->name = $data['name'];$user->save();
                 $fresh=\App\Models\WorkspaceProfile::where('user_id',$user->id)->firstOrFail();
                 if ((int)$fresh->version === (int)$record->version) $fresh->touch();

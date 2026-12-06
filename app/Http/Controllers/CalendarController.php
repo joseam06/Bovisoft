@@ -31,7 +31,7 @@ class CalendarController extends Controller
             'potreros'=>Potrero::where('user_id',$owner)->whereHas('finca',fn($f)=>$f->delUsuario($owner))->orderBy('nombre')->get(['id','finca_id','nombre'])];
     }
     private function record(Request $request,string $key): Actividad
-    {return app(WorkspaceRecords::class)->find($request->user(),'actividades',$key,uuid:!ctype_digit($key));}
+    {abort_unless(ctype_digit($key)?filter_var($key,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])!==false:\Illuminate\Support\Str::isUuid($key),404);return app(WorkspaceRecords::class)->find($request->user(),'actividades',$key,uuid:!ctype_digit($key));}
     public function create(Request $request){return view('calendario.form',$this->formData($request)+['actividad'=>null]);}
     public function show(Request $request,string $actividad)
     {

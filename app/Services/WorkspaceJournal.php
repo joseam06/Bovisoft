@@ -55,7 +55,7 @@ class WorkspaceJournal
             foreach(array_diff($record->getFillable(),['user_id','finca_id','animal_id','potrero_id']) as $field){$v=$record->$field;$value[$field]=$v instanceof \DateTimeInterface?$v->format('Y-m-d'):$v;}
             return $value+self::references($record,true,$context)+['potrero_uuid'=>self::referenceUuid(\App\Models\Potrero::class,$record->potrero_id,$context)];
         }
-        if ($record instanceof \App\Models\WorkspaceProfile) return ['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>false,'name'=>$record->name];
+        if ($record instanceof \App\Models\WorkspaceProfile) return ['id'=>$record->id,'record_uuid'=>$record->client_uuid,'version'=>(int)$record->version,'deleted'=>false,'name'=>$record->name,'dashboard_preferences'=>$record->dashboard_preferences??DashboardPreferences::defaults()];
         if ($record instanceof \App\Models\Ingreso || $record instanceof \App\Models\Egreso) {
             $value = ['id' => $record->id, 'record_uuid' => $record->client_uuid, 'version' => (int) $record->version, 'deleted' => $record->trashed()];
             foreach (array_diff($record->getFillable(), ['user_id','animal_id','finca_id','salud_id','active_sale_animal_id']) as $field) {

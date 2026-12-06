@@ -25,6 +25,16 @@ with sync_playwright() as p:
     assert any(op['module']=='actividades' for op in automatic.state(page)['queue'])
     ctx.set_offline(False);automatic.wait_synced(page)
     page.goto(BASE+'/calendario?vista=dia&fecha=2027-02-28',wait_until='networkidle');expect(page.locator('.calendar-event',has_text=title)).to_have_attribute('data-state','completada')
+    page.locator('.calendar-event',has_text=title).click();page.wait_for_url(re.compile(r'.*/calendario/\d+(?:\?.*)?$'));record_url=page.url
+    page.wait_for_function('document.body?.dataset.offlineWarm==="true"',timeout=90000)
+    ctx.set_offline(True);page.get_by_role('button',name='Eliminar actividad personalizada').click()
+    expect(page.get_by_role('button',name='Deshacer eliminación',exact=True)).to_be_visible()
+    assert any(op['module']=='actividades' and op['type']=='delete' for op in automatic.state(page)['queue'])
+    page.get_by_role('button',name='Deshacer eliminación',exact=True).click()
+    expect(page.get_by_role('button',name='Deshacer eliminación',exact=True)).to_have_count(0)
+    assert not any(op['module']=='actividades' and op['type']=='delete' for op in automatic.state(page)['queue'])
+    automatic.offline_link(page,record_url.replace(BASE,''));expect(page.locator('main h1')).to_have_text(title)
+    ctx.set_offline(False);automatic.wait_synced(page)
     assert not errors,errors
-    print('PASS Calendario: creación online, recurrencia, consulta/edición por fecha offline, recarga móvil y sincronización compartida.')
+    print('PASS Calendario: creación, recurrencia, edición offline, recarga móvil, sincronización y eliminación local deshecha.')
     browser.close()

@@ -1,5 +1,6 @@
 import './bootstrap';
 import './responsive';
+import './dashboard-map';
 import './offline-guard';
 import './workspace';
 import './pwa';
