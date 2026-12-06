@@ -1,7 +1,7 @@
 // One presentation/search contract for authorized server and projected local records.
-export const searchModules={fincas:'Fincas',animales:'Animales',potreros:'Potreros',produccion:'Producción',salud:'Salud',ingresos:'Ingresos',egresos:'Egresos',actividades:'Calendario'};
+export const searchModules={fincas:'Fincas',animales:'Animales',potreros:'Potreros',produccion:'Producción',salud:'Salud',ingresos:'Ingresos',egresos:'Egresos',actividades:'Calendario',reproduccion:'Reproducción'};
 export const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim().replace(/\s+/g,' ');
-const fields={actividades:['codigo','titulo','categoria','observaciones','fecha'],fincas:['nombre','codigo','municipio','departamento','direccion'],animales:['nombre','codigo','numero','raza','tipo'],potreros:['nombre','codigo','tipo_pasto','estado'],produccion:['codigo','sesion','calidad','fecha'],salud:['codigo','tipo','nombre_producto','diagnostico','enfermedad_prevenida','fecha_aplicacion'],ingresos:['codigo','tipo','descripcion','comprador_nombre','fecha'],egresos:['codigo','categoria','descripcion','fecha']};
+const fields={reproduccion:['codigo','tipo','fecha','resultado','observaciones'],actividades:['codigo','titulo','categoria','observaciones','fecha'],fincas:['nombre','codigo','municipio','departamento','direccion'],animales:['nombre','codigo','numero','raza','tipo'],potreros:['nombre','codigo','tipo_pasto','estado'],produccion:['codigo','sesion','calidad','fecha'],salud:['codigo','tipo','nombre_producto','diagnostico','enfermedad_prevenida','fecha_aplicacion'],ingresos:['codigo','tipo','descripcion','comprador_nombre','fecha'],egresos:['codigo','categoria','descripcion','fecha']};
 export function documentFor(module,row,model,queue=[]){
     if(!fields[module]||row.deleted)return null;
     const farm=module==='fincas'?row:model.fincas?.[row.finca_uuid],animal=model.animales?.[row.animal_uuid];
@@ -30,5 +30,6 @@ export const shortcuts=[
     ['Producción','Leche historial productivo','/produccion'],['Salud','Historial sanitario vacunas tratamientos','/salud'],['Finanzas','Ingresos egresos balances','/finanzas'],
     ['Nueva finca','Registrar crear finca','/fincas/create'],['Registrar animal','Nuevo crear animal','/animales/create'],['Nuevo potrero','Registrar crear potrero','/potreros/create'],
     ['Alertas','Recordatorios vacunas seguimiento rotaciones','/alertas'],['Reportes','Informe inventario productivo sanitario financiero','/reportes'],['Mi perfil','Cuenta nombre configuracion','/perfil'],
+    ['Reproducción','Gestación partos crías celo monta inseminación','/reproduccion'],['Registrar evento reproductivo','Nuevo parto diagnóstico gestación','/reproduccion/create'],
     ['Calendario','Agenda actividades planificacion recordatorios','/calendario'],['Crear actividad','Nueva tarea planificar calendario','/calendario/create'],
 ].map(([title,text,path])=>({title,text:fold(title+' '+text),path,key:path,module:'pantallas',exact:[fold(title)],detail:'Abrir pantalla',uuid:null}));

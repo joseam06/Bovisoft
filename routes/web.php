@@ -42,6 +42,9 @@ Route::middleware([
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::resource('calendario', App\Http\Controllers\CalendarController::class)->parameters(['calendario'=>'actividad']);
+    Route::resource('reproduccion', App\Http\Controllers\ReproductionController::class);
+    Route::get('/reportes/reproduccion',[App\Http\Controllers\ReproductionController::class,'report'])->name('reproduccion.report');
+    Route::get('/animales/{animal}/reproduccion',[App\Http\Controllers\ReproductionController::class,'animal'])->name('animales.reproduccion');
     Route::get('/api/buscar', App\Http\Controllers\GlobalSearchController::class)->middleware('throttle:120,1')->name('global.search');
     
     // Rutas de Fincas

@@ -323,5 +323,11 @@
     </div>
     @endif
 
+    <section class="calendar-form-panel mb-6" data-animal-reproduction><h2 class="font-bold text-xl mb-3">Genealogía y reproducción</h2>
+        <p data-animal-reproduction-state>{{ \App\Services\ReproductionCycle::STATES[$reproductionState['estado']??'sin_historial'] }}</p>
+        <p data-animal-reproduction-due>@if($reproductionState['parto_estimado']??null)Parto estimado: {{ $reproductionState['parto_estimado'] }} (no es un diagnóstico veterinario).@endif</p>
+        @foreach(['madre'=>'Madre','padre'=>'Padre'] as $field=>$label)<p class="mt-2">{{ $label }}: <span data-animal-parent="{{ $field }}">{{ ($genealogy[$field]??null)?->nombre??($genealogy[$field]??null)?->codigo??'Sin registrar' }}</span></p>@endforeach
+        <a class="text-red-800 underline inline-flex items-center min-h-[44px]" data-animal-reproduction-link href="{{ route('reproduccion.index',['animal_id'=>$animal->id]) }}">Consultar historial reproductivo</a>
+    </section>
 </div>
 @endsection

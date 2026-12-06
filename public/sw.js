@@ -104,7 +104,7 @@ self.addEventListener('fetch', event => {
         }
         // Ordinary online navigation keeps using the real Laravel screens.
         // Only unsynchronized UUID routes need the local shell before reaching the server.
-        if (request.mode === 'navigate' && /^\/(fincas|animales|potreros|produccion|salud|calendario|finanzas\/ingresos|finanzas\/egresos)\/[a-f0-9-]{36}(\/|$)/i.test(url.pathname)) {
+        if (request.mode === 'navigate' && /^\/(fincas|animales|potreros|produccion|salud|calendario|reproduccion|finanzas\/ingresos|finanzas\/egresos)\/[a-f0-9-]{36}(\/|$)/i.test(url.pathname)) {
             const state = await store.security();
             const vault = state.accountId && !state.pendingLogout && await store.automaticWorkspace(state.accountId);
             const manifest = await index();

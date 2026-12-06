@@ -9,6 +9,7 @@ export const modules = Object.freeze({
     egresos:{parents:[{module:'fincas',field:'finca_uuid'},{module:'animales',field:'animal_uuid',optional:true},{module:'salud',field:'salud_uuid',optional:true}]},
     perfil:{parents:[]},
     actividades:{parents:[{module:'fincas',field:'finca_uuid'},{module:'animales',field:'animal_uuid',optional:true},{module:'potreros',field:'potrero_uuid',optional:true}]},
+    reproduccion:{parents:[{module:'fincas',field:'finca_uuid'},{module:'animales',field:'animal_uuid'},{module:'animales',field:'padre_uuid',optional:true}]},
 });
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const equalUuid = (a,b) => uuid(a) && uuid(b) && a.toLowerCase() === b.toLowerCase();
@@ -82,7 +83,7 @@ export function validateDelta(delta, accountId) {
         && object(delta.valid) && object(delta.references) && Array.isArray(delta.references.potreros)
         && object(delta.references.tipos) && object(delta.references.razas));
     for(const module of Object.keys(modules)) {
-        if(module==='actividades'&&delta.valid[module]===undefined&&!delta.references.complete_modules?.includes(module))continue;
+        if(['actividades','reproduccion'].includes(module)&&delta.valid[module]===undefined&&!delta.references.complete_modules?.includes(module))continue;
         requireValue(Array.isArray(delta.valid[module]) && delta.valid[module].every(uuid));
     }
     for(const change of delta.changes) {

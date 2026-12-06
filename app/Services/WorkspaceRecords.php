@@ -24,6 +24,7 @@ class WorkspaceRecords
         $query = $class::query();
         if (in_array($module,['ingresos','egresos'],true)) $query=FinancialService::authorized($class,$user->id);
         if ($module==='actividades') $query->withAuthorizedParents($user->id);
+        if ($module==='reproduccion') $query->withAuthorizedParents($user->id);
         if ($trashed) {
             $query->withTrashed();
         }
@@ -77,6 +78,7 @@ class WorkspaceRecords
             }
             if ($module === 'potreros') return app(PotreroService::class)->write($user, $type, $input, $record, $uuid);
             if ($module === 'actividades') return app(ActividadService::class)->write($user,$type,$input,$record,$uuid);
+            if ($module === 'reproduccion') return app(ReproductionService::class)->write($user,$type,$input,$record,$uuid);
             if ($module === 'salud') return app(SaludService::class)->write($user, $type, $input, $record, $uuid);
             if (in_array($module, ['ingresos','egresos'], true)) return app(FinancialService::class)->write($user, $module, $type, $input, $record, $uuid);
             if ($type === 'toggle') {
@@ -90,8 +92,10 @@ class WorkspaceRecords
                     throw ValidationException::withMessages(['finca' => 'Mueve o elimina primero los animales y potreros de esta finca.']);
                 }
                 $field = $record instanceof Finca ? 'finca_id' : 'animal_id';
-                foreach (['producciones', 'salud', 'ingresos', 'egresos','actividades'] as $table) {
-                    if($table==='actividades'&&!\Illuminate\Support\Facades\Schema::hasTable($table))continue;
+                if($module==='animales'&&\Illuminate\Support\Facades\Schema::hasColumn('animales','madre_id')&&Animal::withTrashed()->where(fn($q)=>$q->where('madre_id',$record->id)->orWhere('padre_id',$record->id))->exists())throw ValidationException::withMessages(['historial'=>'El animal tiene descendencia registrada y se conserva.']);
+                if($module==='animales'&&\Illuminate\Support\Facades\Schema::hasTable('reproducciones')&&\App\Models\Reproduccion::where('padre_id',$record->id)->exists())throw ValidationException::withMessages(['historial'=>'El animal está vinculado como padre en el historial reproductivo y se conserva.']);
+                foreach (['producciones', 'salud', 'ingresos', 'egresos','actividades','reproducciones'] as $table) {
+                    if(in_array($table,['actividades','reproducciones'])&&!\Illuminate\Support\Facades\Schema::hasTable($table))continue;
                     if (DB::table($table)->where($field, $record->id)->exists()) {
                         throw ValidationException::withMessages(['historial' => 'El registro tiene historial relacionado y se conserva. Para retirarlo del inventario cambia su estado; no se eliminará su historial.']);
                     }
@@ -117,6 +121,7 @@ class WorkspaceRecords
             ];
             if ($creating) {
                 $rules['codigo'] = ['sometimes', 'required', 'string', 'max:255', Rule::unique($module, 'codigo')];
+                if($module==='animales')foreach(['madre_id','padre_id'] as $field)$rules[$field]='nullable|integer|min:1';
             }
             $data = Validator::make($input, $rules)->validate();
             if ($module === 'animales') {
@@ -137,6 +142,10 @@ class WorkspaceRecords
                     }
                 }
                 $data['potrero_id'] ??= null;
+                if($creating)foreach(['madre'=>'hembra','padre'=>'macho'] as $parent=>$sex)if(!empty($data[$parent.'_id'])){
+                    $ancestor=Animal::where('user_id',$user->id)->whereHas('finca',fn($q)=>$q->delUsuario($user->id))->lockForUpdate()->findOrFail($data[$parent.'_id']);
+                    if($ancestor->sexo!==$sex||$ancestor->fecha_nacimiento&&!empty($data['fecha_nacimiento'])&&$ancestor->fecha_nacimiento->format('Y-m-d')>=$data['fecha_nacimiento'])throw ValidationException::withMessages([$parent.'_id'=>'El parentesco requiere un animal autorizado del sexo correspondiente y nacido antes de la cría.']);
+                }
                 if ($record?->ingreso_venta_id && isset($data['estado']) && $data['estado'] !== $record->estado) {
                     throw ValidationException::withMessages(['estado' => 'Revisa la venta en Finanzas antes de cambiar el estado de este animal.']);
                 }
@@ -145,6 +154,7 @@ class WorkspaceRecords
                 $class = $module === 'fincas' ? Finca::class : Animal::class;
                 $data['codigo'] ??= $this->journal->nextCode($module);
                 $record = new $class($data + ['user_id' => $user->id] + ($module === 'fincas' ? ['activa' => true] : ['estado' => 'activo']));
+                if($module==='animales')$record->forceFill(array_intersect_key($data,array_flip(['madre_id','padre_id'])));
                 if ($uuid) {
                     $record->client_uuid = $uuid;
                 }

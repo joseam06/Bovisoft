@@ -1,4 +1,5 @@
 import {addDays,localDate} from './sync/module-views.js';
+import {reproductiveState,reproductionTypes} from './reproduction.js';
 
 export function occurrenceDates(row,from,to) {
     const start=row.fecha,end=row.repeticion==='ninguna'?start:row.hasta,dates=[];
@@ -31,6 +32,9 @@ export function localCalendarEvents(model,range,params=new URLSearchParams(locat
             url:custom?'/calendario/'+id+'?ocurrencia='+date:['ingresos','egresos'].includes(module)?'/finanzas/'+module+'/'+id:'/'+module+'/'+id});
     }
     for(const a of rows('actividades'))for(const date of occurrenceDates(a,range.desde,range.hasta))push('actividades',a,date,a.titulo,a.categoria,a.estado==='cancelada'?'cancelada':a.excepciones?.[date]||a.estado);
+    const reproductive=rows('reproduccion').sort((a,b)=>a.fecha.localeCompare(b.fecha)||(a.id??Number.MAX_SAFE_INTEGER)-(b.id??Number.MAX_SAFE_INTEGER));
+    for(const row of reproductive){push('reproduccion',row,row.fecha,reproductionTypes[row.tipo],'reproduccion','completada');if(row.fecha_control)push('reproduccion',row,row.fecha_control,'Control reproductivo programado','reproduccion','pendiente','control');}
+    for(const animal of new Set(reproductive.map(r=>r.animal_uuid))){const events=reproductive.filter(e=>e.animal_uuid===animal),state=reproductiveState(events),row=events.at(-1);for(const [field,title]of [['parto_estimado','Parto estimado'],['diagnostico_estimado','Diagnóstico de gestación sugerido']])if(state[field]&&(field!=='diagnostico_estimado'||!events.some(e=>e.fecha_control===state[field])))push('reproduccion',row,state[field],title+' (estimación)','reproduccion','pendiente',field);}
     for(const row of rows('salud').filter(r=>r.estado!=='cancelado'))for(const [field,title]of [['fecha_aplicacion','Registro sanitario'],['proxima_aplicacion','Próxima aplicación'],['fin_carencia','Fin de carencia']])if(row[field])push('salud',row,row[field],title+': '+(row.nombre_producto||row.tipo),'sanidad',field==='fecha_aplicacion'||field==='fin_carencia'&&row[field]<today?'completada':'pendiente',field);
     for(const row of rows('potreros'))if(row.estado==='activo'&&row.fecha_ultima_rotacion&&row.dias_descanso)push('potreros',row,addDays(row.fecha_ultima_rotacion,row.dias_descanso),'Rotación: '+row.nombre,'rotacion','pendiente','rotacion');
     for(const row of rows('produccion'))push('produccion',row,row.fecha,'Producción: '+row.litros+' L','produccion','completada');
