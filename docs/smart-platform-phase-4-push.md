@@ -8,6 +8,8 @@ Mi perfil incorpora preferencias por categoría, anticipación, zona horaria IAN
 
 Cada solicitud de preferencias está ligada a la cuenta renderizada mediante `X-Bovi-Push-Account`, además de sesión, CSRF y autorización. Cambiar de cuenta no reasigna una suscripción ajena: el navegador renueva la suscripción. El Service Worker comprueba la cuenta local activa y el cierre pendiente antes de mostrar un aviso; al pulsarlo abre únicamente rutas internas permitidas, que vuelven a validar permisos en Laravel. No se registró otro Service Worker.
 
+La consolidación posterior añadió una segunda comprobación de cuenta al mostrar el aviso y el cierre de notificaciones visibles que pertenecen a otra cuenta al cambiar de sesión. La falta de Notifications API no bloquea la autenticación ni el modo offline. El sistema operativo puede conservar su propio historial de avisos ya mostrados; por eso el modo discreto es el valor inicial.
+
 ## Recordatorios y estados
 
 PushPlanner reutiliza CalendarEvents y las fuentes de Salud, Reproducción, rotaciones y actividades del calendario. Los compromisos financieros/productivos que no tienen programación propia se planifican como actividades de esas categorías: no se inventan vencimientos sobre ingresos/egresos ya realizados. La campana conserva PlanningAlerts y AlertRules. Cambios de credenciales generan un aviso de seguridad con clave estable por versión, si el usuario lo permite.
@@ -47,7 +49,7 @@ Referencias públicas consultadas: [Supabase Cron](https://supabase.com/docs/gui
 
 ## Evidencia y límites
 
-- PostgreSQL 17.11: PushTest, **3 pruebas/47 aserciones**. Cifrado real de mensajes y firma VAPID con transporte HTTP simulado; suscripciones cifradas, aislamiento/CSRF de cuenta, URLs manipuladas, idempotencia, pérdida de respuesta, horarios, cancelación y exclusión de ejecuciones. Se comprobó RLS con `SET LOCAL ROLE pg_read_all_data` y restauración inmediata del rol.
+- PostgreSQL 17.11: PushTest, **3 pruebas/47 aserciones**. Cifrado real de mensajes y firma VAPID con transporte HTTP simulado; suscripciones cifradas, aislamiento y vínculo de cuenta, URLs manipuladas, idempotencia, pérdida de respuesta, horarios, cancelación y exclusión de ejecuciones. Se comprobó RLS con `SET LOCAL ROLE pg_read_all_data` y restauración inmediata del rol. La aplicación conserva el middleware CSRF habitual; no se deshabilitó.
 - MariaDB 10.4.28: mismo grupo, **3 pruebas/43 aserciones**, antes de ampliar dos aserciones de cuenta/horario y dos específicas de RLS.
 - Node `push-worker.mjs`: duplicados simultáneos, cuenta distinta, cierre offline, enlaces seguros y recibos sin contenido sensible.
 - Chromium `push.py`: controles de Mi perfil a 390 px, permiso tras clic, revocación, estado de aceptación y recarga del perfil offline. Push API y proveedor simulados en esta prueba de interfaz; no se afirma entrega real.

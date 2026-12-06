@@ -10,6 +10,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
 async function broadcast(state) {
+    await self.BoviPushNotifications.isolate();
     const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     clients.forEach(client => client.postMessage({ type: 'BOVI_SECURITY', state }));
 }
