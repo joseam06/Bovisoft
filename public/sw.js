@@ -116,7 +116,7 @@ self.addEventListener('fetch', event => {
         if (request.method === 'GET' && request.mode !== 'navigate') {
             // These shared helpers retain their URLs across releases. Fetch the current
             // implementation online, keeping the complete cached copy for offline reloads.
-            if (['/offline-store.js','/workspace-store.js'].includes(url.pathname)) {
+            if (['/offline-store.js','/workspace-store.js','/manifest.webmanifest'].includes(url.pathname) || url.pathname.startsWith('/images/pwa/')) {
                 try { const fresh=await fetch(request,{cache:'no-store'});if(fresh.ok)return fresh; } catch { /* Use the last complete shell below. */ }
             }
             const manifest = await index();
