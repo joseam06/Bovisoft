@@ -5,6 +5,12 @@ use App\Models\{Animal,Finca,Potrero,Reproduccion,User};
 /** Read-only presentation DTO. The encrypted Workspace and write services stay complete. */
 final class ReproductionReadModel
 {
+    public static function presentation(array $model):array
+    {
+        // Missing optional attributes retain the same unknown/not-deleted
+        // semantics in the presentation renderer. Never trim actual records.
+        return array_map(fn($rows)=>array_map(fn($row)=>array_filter($row,fn($value,$field)=>$value!==null&&($field!=='deleted'||$value!==false),ARRAY_FILTER_USE_BOTH),$rows),$model);
+    }
     public function forUser(User $user):array
     {
         $owner=$user->id;
