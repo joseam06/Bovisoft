@@ -50,7 +50,7 @@ final class ProfilePhotos
     }
     private function objectUrl(string $key,bool $download=false):string
     {return '/object/'.($download?'authenticated/':'').rawurlencode((string)config('user-files.bucket')).'/'.implode('/',array_map('rawurlencode',explode('/',$key)));}
-    private function cacheKey(string $reference,int $owner):string{return 'bovi-private-photo:'.hash('sha256',$owner.':'.$reference);}
+    private function cacheKey(string $reference,int $owner):string{return 'bovi-private-photo:'.hash('sha256',config('user-files.supabase_url').':'.config('user-files.bucket').':'.$owner.':'.$reference);}
     private function forgetCache(string $reference,int $owner):void
     {try{Cache::store('file')->forget($this->cacheKey($reference,$owner));}catch(\Throwable){/* Remote storage remains authoritative. */}}
     public function read(User $user,?string $reference=null,bool $fresh=false):?string
