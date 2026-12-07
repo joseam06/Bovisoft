@@ -18,12 +18,12 @@ class AlertaController extends Controller
             ->whereHas('animal', fn ($q) => $q->where('user_id', $userId))->with(['animal:id,nombre,codigo', 'finca:id,nombre'])
             ->get(['id', 'client_uuid', 'animal_id', 'finca_id', 'tipo', 'categoria', 'estado', 'fecha_aplicacion', 'proxima_aplicacion', 'fin_carencia'])
             ->map(fn ($r) => ['id' => $r->id, 'record_uuid' => $r->client_uuid, 'tipo' => $r->tipo, 'categoria' => $r->categoria, 'estado' => $r->estado,
-                'fecha_aplicacion' => $r->fecha_aplicacion?->format('Y-m-d'), 'proxima_aplicacion' => $r->proxima_aplicacion?->format('Y-m-d'), 'fin_carencia' => $r->fin_carencia?->format('Y-m-d'),
+                'fecha_aplicacion' => $r->getRawOriginal('fecha_aplicacion'), 'proxima_aplicacion' => $r->getRawOriginal('proxima_aplicacion'), 'fin_carencia' => $r->getRawOriginal('fin_carencia'),
                 'animal_nombre' => $r->animal->nombre ?? $r->animal->codigo, 'finca_nombre' => $r->finca->nombre])->all();
         $paddocks = \App\Models\Potrero::where('user_id', $userId)->whereHas('finca', fn ($q) => $q->delUsuario($userId))->with('finca:id,nombre')
             ->get(['id', 'client_uuid', 'finca_id', 'nombre', 'dias_descanso', 'fecha_ultima_rotacion'])->map(fn ($p) => [
                 'id' => $p->id, 'record_uuid' => $p->client_uuid, 'nombre' => $p->nombre, 'dias_descanso' => $p->dias_descanso,
-                'fecha_ultima_rotacion' => $p->fecha_ultima_rotacion?->format('Y-m-d'), 'finca_nombre' => $p->finca->nombre])->all();
+                'fecha_ultima_rotacion' => $p->getRawOriginal('fecha_ultima_rotacion'), 'finca_nombre' => $p->finca->nombre])->all();
         $alerts = collect(\App\Services\AlertRules::generate($records, Carbon::today()->format('Y-m-d'), $paddocks));
         $alerts=$alerts->merge(app(\App\Services\PlanningAlerts::class)->forUser(\App\Models\User::findOrFail($userId)));
         $rank=['critico'=>0,'urgente'=>1,'advertencia'=>2,'info'=>3];$alerts=$alerts->sort(fn($a,$b)=>($rank[$a['nivel']]<=>$rank[$b['nivel']])?:strcmp($a['id'],$b['id']))->values();
