@@ -3,7 +3,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\{DB,Http,Log,Storage};
+use Illuminate\Support\Facades\{Cache,Crypt,DB,Http,Log,Storage};
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -50,16 +50,26 @@ final class ProfilePhotos
     }
     private function objectUrl(string $key,bool $download=false):string
     {return '/object/'.($download?'authenticated/':'').rawurlencode((string)config('user-files.bucket')).'/'.implode('/',array_map('rawurlencode',explode('/',$key)));}
-    public function read(User $user,?string $reference=null):?string
+    private function cacheKey(string $reference,int $owner):string{return 'bovi-private-photo:'.hash('sha256',$owner.':'.$reference);}
+    private function forgetCache(string $reference,int $owner):void
+    {try{Cache::store('file')->forget($this->cacheKey($reference,$owner));}catch(\Throwable){/* Remote storage remains authoritative. */}}
+    public function read(User $user,?string $reference=null,bool $fresh=false):?string
     {
         $reference??=$user->profile_photo_path;if(!$reference||str_starts_with($reference,'http'))return null;
         [$driver,$key]=$this->key($reference,(int)$user->id);
         if($driver!=='supabase'){
             $disk=Storage::disk($driver==='legacy'?'public':'local');return $disk->exists($key)?$disk->get($key):null;
         }
-        $response=$this->remote()->get($this->objectUrl($key,true));if($response->status()===404)return null;
+        $cacheKey=$this->cacheKey($reference,(int)$user->id);$ttl=(int)config('user-files.read_cache_seconds',60);
+        // Owner/reference validation above is mandatory before any cache hit.
+        if(!$fresh&&$ttl>0){try{$cached=Cache::store('file')->get($cacheKey);if(is_string($cached))return Crypt::decryptString($cached);}catch(\Throwable){$this->forgetCache($reference,$user->id);}}
+        $response=$this->remote()->get($this->objectUrl($key,true));if($response->status()===404){$this->forgetCache($reference,$user->id);return null;}
         if(!$response->successful())throw new \RuntimeException('No se pudo consultar la fotografía.');
-        return $response->body();
+        $bytes=$response->body();
+        if($ttl>0&&strlen($bytes)<=(int)config('user-files.read_cache_max_bytes',1024*1024)&&@getimagesizefromstring($bytes)){
+            try{Cache::store('file')->put($cacheKey,Crypt::encryptString($bytes),$ttl);}catch(\Throwable){/* Cache errors cannot hide a valid remote photo. */}
+        }
+        return $bytes;
     }
     public function replace(User $user,string $bytes,bool $removePrevious=true):void
     {
@@ -71,7 +81,7 @@ final class ProfilePhotos
                 $reply=$this->remote()->withHeaders(['x-upsert'=>'false'])->withBody($bytes,'image/jpeg')->post($this->objectUrl($key));
                 if(!$reply->successful())throw new \RuntimeException('Carga no confirmada.');
             }elseif(!Storage::disk('local')->put($key,$bytes))throw new \RuntimeException('Carga no confirmada.');
-            if(!hash_equals(hash('sha256',$bytes),hash('sha256',$this->read($user,$reference)??'')))throw new \RuntimeException('La copia no coincide.');
+            if(!hash_equals(hash('sha256',$bytes),hash('sha256',$this->read($user,$reference,fresh:true)??'')))throw new \RuntimeException('La copia no coincide.');
             DB::transaction(function()use($user,$previous,$reference){
                 $current=User::whereKey($user->id)->lockForUpdate()->firstOrFail();
                 if($current->profile_photo_path!==$previous)throw ValidationException::withMessages(['photo'=>'La foto cambió en otra sesión. Revisa la actual antes de reemplazarla.']);
@@ -93,6 +103,7 @@ final class ProfilePhotos
     }
     private function cleanup(string $reference,int $owner):void
     {
+        $this->forgetCache($reference,$owner);
         try{
             if(str_starts_with($reference,'http')||User::where('profile_photo_path',$reference)->exists())return;
             [$driver,$key]=$this->key($reference,$owner);

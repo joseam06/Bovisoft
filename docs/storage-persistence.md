@@ -59,6 +59,14 @@ El modo predeterminado no modifica referencias. `--apply` verifica la copia ante
 
 ## Verificación local
 
+### Caché privada de lectura (continuación de rendimiento)
+
+Las consultas de páginas y metadatos solo generan la URL de la foto; no contactan Storage. El GET autenticado de la imagen puede reutilizar durante 60 segundos una copia **cifrada con Laravel Crypt** en la caché de archivos del servidor. La clave combina propietario y referencia inmutable; se valida primero la referencia del propietario. Solo se cachean imágenes válidas de hasta 1 MiB; las mayores siguen funcionando desde Storage sin reducción de calidad. Configuración interna: `user-files.read_cache_seconds` y `read_cache_max_bytes` (cero segundos deshabilita esta caché).
+
+La copia es efímera, no reemplaza el bucket ni requiere respaldo. Caduca, se invalida al limpiar/reemplazar la referencia y un fallo de caché no impide leer la copia remota. La comprobación SHA-256 de una carga utiliza `fresh:true`: nunca acepta una copia cacheada como prueba de que Storage guardó el archivo. El endpoint conserva `no-store, private`; no se habilita caché HTTP de fotos ni Cache API. El acceso de otra cuenta no obtiene la imagen anterior.
+
+`ProfilePhotoCacheTest` comprueba descargas evitadas, contenido cifrado, propiedad, vencimiento y lectura remota forzada. Con las pruebas de persistencia existentes: PostgreSQL, 3 pruebas/45 aserciones. Se usan respuestas HTTP ficticias; no se afirma una latencia real de Supabase ni se accede al bucket de producción.
+
 PostgreSQL 17.11: `PersistentPhotosTest`, **2 pruebas/32 aserciones**, respuestas Storage simuladas con `Http::fake` y bloqueo de solicitudes reales. Incluye lectura tras reemplazar todos los discos locales de la prueba por vacíos, cuenta diferente, falta de servicio conservando referencia, sustitución y eliminación, integración Jetstream, bytes maliciosos rechazados, producción sin persistencia rechazada y migración verificada que conserva el original. El caso de producción se comprueba en el servicio, sin confundir una redirección HTTP previa con su validación.
 
 Esto demuestra independencia de los archivos del contenedor en el contrato probado; **no** demuestra una recreación Docker real ni disponibilidad del bucket de producción. No se conectó a Supabase ni se configuraron recursos externos. No hay migración de esquema PostgreSQL necesaria.
