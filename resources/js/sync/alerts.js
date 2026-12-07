@@ -1,3 +1,4 @@
+import {recordPages} from './record-pages.js';
 import {localDate,addDays} from './module-views.js';
 import {localCalendarEvents} from '../calendar-records.js';
 const memo=new WeakMap();
@@ -35,9 +36,10 @@ export function alerts(model,catalog,today=localDate(),planningEvents=null){
 export function hydrateAlerts(main,rows){
     for(const node of main.querySelectorAll('[data-alert-stat]'))node.textContent=node.dataset.alertStat==='total'?rows.length:rows.filter(r=>r.nivel===node.dataset.alertStat).length;
     for(const list of main.querySelectorAll('[data-alert-list]')){
+        list.parentElement.querySelector('[data-alert-server-pagination]')?.remove();
         const pattern=list.querySelector('[data-alert-row]')?.cloneNode(true);if(!pattern)continue;
         const items=rows.filter(r=>r.nivel===list.dataset.alertList);list.replaceChildren();
-        for(const row of items){const node=pattern.cloneNode(true);node.dataset.alertId=row.id;node.querySelectorAll('[data-alert-field]').forEach(n=>{n.textContent=row[n.dataset.alertField]??'';if(n.dataset.alertField==='categoria_label')n.parentElement.hidden=!row.categoria;});const icon=node.firstElementChild?.querySelector('i');if(icon)icon.className='fa-solid '+row.icono+' text-'+row.color+'-600';node.querySelectorAll('a').forEach(a=>a.href=row.url||'/salud/'+row.salud_id);list.append(node);}
+        recordPages(list,items,row=>{const node=pattern.cloneNode(true);node.dataset.alertId=row.id;node.querySelectorAll('[data-alert-field]').forEach(n=>{n.textContent=row[n.dataset.alertField]??'';if(n.dataset.alertField==='categoria_label')n.parentElement.hidden=!row.categoria;});const icon=node.firstElementChild?.querySelector('i');if(icon)icon.className='fa-solid '+row.icono+' text-'+row.color+'-600';node.querySelectorAll('a').forEach(a=>a.href=row.url||'/salud/'+row.salud_id);return node;},{size:40,label:'alertas'});
         list.closest('[data-alert-section]')?.toggleAttribute('hidden',!items.length);
     }
 }

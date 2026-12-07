@@ -54,8 +54,12 @@ class AlertaController extends Controller
         $advertencias = $alertas->where('nivel', 'advertencia')->values();
         $informativas = $alertas->whereIn('nivel', ['info'])->values();
 
+        $alertCounts=['critico'=>$criticas->count(),'urgente'=>$urgentes->count(),'advertencia'=>$advertencias->count(),'info'=>$informativas->count()];
+        $paginate=function($rows,$level){$total=$rows->count();$page=min(max(1,(int)request($level.'_page',1)),max(1,(int)ceil($total/40)));return (new \Illuminate\Pagination\LengthAwarePaginator($rows->forPage($page,40)->values(),$total,40,$page,['path'=>request()->url(),'pageName'=>$level.'_page']))->withQueryString();};
+        $criticas=$paginate($criticas,'critico');$urgentes=$paginate($urgentes,'urgente');$advertencias=$paginate($advertencias,'advertencia');$informativas=$paginate($informativas,'info');
+
         return view('alertas.index', compact(
-            'alertas', 'criticas', 'urgentes', 'advertencias', 'informativas'
+            'alertas', 'criticas', 'urgentes', 'advertencias', 'informativas', 'alertCounts'
         ));
     }
 
