@@ -3,7 +3,7 @@ import os,json,time,tempfile
 from collections import Counter
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
-BASE=os.environ.get('BOVISOFT_TEST_URL','http://127.0.0.1:8101');label=os.environ['BOVISOFT_BENCH_LABEL'];assert label in ['before','after']
+BASE=os.environ.get('BOVISOFT_TEST_URL','http://127.0.0.1:8101');label=os.environ['BOVISOFT_BENCH_LABEL'];assert label in ['before','after','followup']
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True);ctx=browser.new_context(viewport={'width':390,'height':844},service_workers='allow');ctx.route('https://**/*',lambda r:r.abort())
     ctx.add_init_script('''(()=>{window.boviMeasure={encrypt:0,decrypt:0,crypto_ms:0,crypto_bytes:0,long_tasks_ms:0};for(const method of ['encrypt','decrypt']){const original=crypto.subtle[method].bind(crypto.subtle);crypto.subtle[method]=async(...args)=>{const t=performance.now();boviMeasure[method]++;boviMeasure.crypto_bytes+=args.at(-1)?.byteLength||0;try{return await original(...args);}finally{boviMeasure.crypto_ms+=performance.now()-t;}};}try{new PerformanceObserver(l=>{for(const e of l.getEntries())boviMeasure.long_tasks_ms+=e.duration;}).observe({type:'longtask',buffered:true});}catch{};})();''')
@@ -14,9 +14,9 @@ with sync_playwright() as p:
         calls=[]
         def track(r):calls.append(r.url.split('?',1)[0].replace(BASE,''))
         page.on('request',track)
-        start=time.perf_counter();page.goto(BASE+path,wait_until='domcontentloaded');expect(page.locator('main')).to_be_visible();useful=(time.perf_counter()-start)*1000;page.wait_for_timeout(4000)
+        start=time.perf_counter();response=page.goto(BASE+path,wait_until='domcontentloaded');expect(page.locator('main')).to_be_visible();useful=(time.perf_counter()-start)*1000;page.wait_for_timeout(4000)
         measure=page.evaluate('''()=>{const n=performance.getEntriesByType('navigation')[0],r=performance.getEntriesByType('resource');return {ttfb_ms:n.responseStart-n.startTime,http_ms:n.responseEnd-n.startTime,dom_ms:n.domContentLoadedEventEnd-n.startTime,fcp_ms:performance.getEntriesByName('first-contentful-paint')[0]?.startTime,transferred_bytes:r.reduce((s,e)=>s+e.transferSize,0),heap_bytes:performance.memory?.usedJSHeapSize,...boviMeasure};}''')
-        measure.update({'path':path,'useful_ms':round(useful,2),'requests':dict(Counter(calls))});results.append(measure)
+        measure.update({'path':path,'useful_ms':round(useful,2),'requests':dict(Counter(calls)),'server_timing':response.headers.get('server-timing'),'server_queries':response.headers.get('x-bovi-test-queries')});results.append(measure)
         page.remove_listener('request',track)
     ctx.set_offline(True);offline=[]
     for path in ['/animales','/animales/1','/dashboard']:

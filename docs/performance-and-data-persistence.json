@@ -2764,5 +2764,538 @@
   "assets": {
     "public/build/assets/app-BSLs1ZpE.css": 127601,
     "public/build/assets/app-CDZMIonl.js": 228147
+  },
+  "followup": {
+    "checkpoint": "e2f34bf",
+    "backend": {
+      "version": "followup-final",
+      "animals": 2000,
+      "php": "8.2.4",
+      "laravel": "v12.38.1",
+      "pdo_connect_ms": 74.24,
+      "samples": [
+        {
+          "route": "/dashboard",
+          "median_ms": 473.56,
+          "samples_ms": [
+            436.96,
+            441.13,
+            473.56,
+            477.93,
+            485.01
+          ],
+          "queries": 22,
+          "sql_ms": 119.57,
+          "bytes": 75056,
+          "peak_mib": 60
+        },
+        {
+          "route": "/fincas",
+          "median_ms": 26.95,
+          "samples_ms": [
+            26.19,
+            26.38,
+            26.95,
+            27.85,
+            27.94
+          ],
+          "queries": 3,
+          "sql_ms": 11.35,
+          "bytes": 116503,
+          "peak_mib": 60
+        },
+        {
+          "route": "/animales",
+          "median_ms": 48.05,
+          "samples_ms": [
+            46.96,
+            46.98,
+            48.05,
+            51.63,
+            53.6
+          ],
+          "queries": 8,
+          "sql_ms": 14.22,
+          "bytes": 342158,
+          "peak_mib": 60
+        },
+        {
+          "route": "/animales/1",
+          "median_ms": 28.77,
+          "samples_ms": [
+            22.18,
+            25.27,
+            28.77,
+            30.66,
+            33.52
+          ],
+          "queries": 11,
+          "sql_ms": 8.3,
+          "bytes": 43060,
+          "peak_mib": 60
+        },
+        {
+          "route": "/potreros",
+          "median_ms": 27.5,
+          "samples_ms": [
+            26.53,
+            26.98,
+            27.5,
+            28.32,
+            28.6
+          ],
+          "queries": 10,
+          "sql_ms": 6.18,
+          "bytes": 95833,
+          "peak_mib": 60
+        },
+        {
+          "route": "/salud",
+          "median_ms": 52.94,
+          "samples_ms": [
+            47.44,
+            49.86,
+            52.94,
+            56.82,
+            60.75
+          ],
+          "queries": 11,
+          "sql_ms": 37.89,
+          "bytes": 46161,
+          "peak_mib": 60
+        },
+        {
+          "route": "/produccion",
+          "median_ms": 307.42,
+          "samples_ms": [
+            300.54,
+            305.38,
+            307.42,
+            326.58,
+            366.25
+          ],
+          "queries": 21,
+          "sql_ms": 56.37,
+          "bytes": 483378,
+          "peak_mib": 66
+        },
+        {
+          "route": "/finanzas",
+          "median_ms": 85.51,
+          "samples_ms": [
+            75.29,
+            75.55,
+            85.51,
+            92.47,
+            99.18
+          ],
+          "queries": 17,
+          "sql_ms": 53.89,
+          "bytes": 65917,
+          "peak_mib": 64
+        },
+        {
+          "route": "/alertas",
+          "median_ms": 750.38,
+          "samples_ms": [
+            672.88,
+            739.73,
+            750.38,
+            809.83,
+            828.49
+          ],
+          "queries": 12,
+          "sql_ms": 117.9,
+          "bytes": 298906,
+          "peak_mib": 66
+        },
+        {
+          "route": "/reportes",
+          "median_ms": 160.57,
+          "samples_ms": [
+            146.15,
+            160.18,
+            160.57,
+            168.85,
+            180.76
+          ],
+          "queries": 8,
+          "sql_ms": 33.4,
+          "bytes": 267132,
+          "peak_mib": 66
+        },
+        {
+          "route": "/perfil",
+          "median_ms": 14.7,
+          "samples_ms": [
+            13.21,
+            13.21,
+            14.7,
+            15.47,
+            18.83
+          ],
+          "queries": 3,
+          "sql_ms": 1.81,
+          "bytes": 50188,
+          "peak_mib": 66
+        },
+        {
+          "route": "/api/buscar?q=PERF-A-1&module=animales",
+          "median_ms": 42.12,
+          "samples_ms": [
+            40.25,
+            41.88,
+            42.12,
+            44.21,
+            48.09
+          ],
+          "queries": 7,
+          "sql_ms": 29.8,
+          "bytes": 7240,
+          "peak_mib": 66
+        },
+        {
+          "route": "/calendario",
+          "median_ms": 581.28,
+          "samples_ms": [
+            491.94,
+            535.5,
+            581.28,
+            616.18,
+            631.63
+          ],
+          "queries": 13,
+          "sql_ms": 96.91,
+          "bytes": 774870,
+          "peak_mib": 70
+        },
+        {
+          "route": "/reproduccion",
+          "median_ms": 327.22,
+          "samples_ms": [
+            320.4,
+            322.06,
+            327.22,
+            333.66,
+            339.43
+          ],
+          "queries": 7,
+          "sql_ms": 94.37,
+          "bytes": 533610,
+          "peak_mib": 70
+        }
+      ]
+    },
+    "small_dashboard_paired": {
+      "animals": 1,
+      "before_ms": 37.58,
+      "after_ms": 29.87,
+      "queries": {
+        "before": 24,
+        "after": 19
+      },
+      "samples": {
+        "before": [
+          37.5216,
+          37.5831,
+          51.0159
+        ],
+        "after": [
+          28.5258,
+          29.8713,
+          30.4337
+        ]
+      }
+    },
+    "large_dashboard_paired": {
+      "animals": 2000,
+      "before_ms": 480.55,
+      "after_ms": 407.8,
+      "queries": {
+        "before": 24,
+        "after": 19
+      },
+      "samples": {
+        "before": [
+          477.5904,
+          480.5499,
+          507.2445
+        ],
+        "after": [
+          391.1131,
+          407.7967,
+          411.5353
+        ]
+      }
+    },
+    "browser": {
+      "label": "followup",
+      "viewport": 390,
+      "latency_ms": 150,
+      "cpu_rate": 4,
+      "online": [
+        {
+          "ttfb_ms": 644.5,
+          "http_ms": 646.8999999999069,
+          "dom_ms": 799.8999999999069,
+          "fcp_ms": 800,
+          "heap_bytes": 64000000,
+          "encrypt": 0,
+          "decrypt": 1,
+          "crypto_ms": 18.200000000186265,
+          "crypto_bytes": 1966350,
+          "long_tasks_ms": 361,
+          "path": "/dashboard",
+          "useful_ms": 1148.78,
+          "requests": {
+            "/dashboard": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-tHI1kYBP.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "https://b.tile.openstreetmap.org/11/602/998.png": 1,
+            "https://c.tile.openstreetmap.org/11/603/998.png": 1,
+            "https://a.tile.openstreetmap.org/11/602/997.png": 1,
+            "https://b.tile.openstreetmap.org/11/603/997.png": 1,
+            "https://c.tile.openstreetmap.org/11/602/999.png": 1,
+            "https://a.tile.openstreetmap.org/11/603/999.png": 1,
+            "/perfil/foto": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/offline/asset-manifest": 1,
+            "/api/offline/v1/workspace/changes": 1
+          },
+          "server_timing": "laravel;dur=291.07, sql;dur=155.17",
+          "server_queries": "28"
+        },
+        {
+          "ttfb_ms": 554.7999999998137,
+          "http_ms": 557.7000000001863,
+          "dom_ms": 1002.5,
+          "fcp_ms": 1084,
+          "heap_bytes": 64000000,
+          "encrypt": 1,
+          "decrypt": 1,
+          "crypto_ms": 32.50000000046566,
+          "crypto_bytes": 3952619,
+          "long_tasks_ms": 367,
+          "path": "/animales",
+          "useful_ms": 1204.95,
+          "requests": {
+            "/animales": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-tHI1kYBP.js": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/perfil/foto": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 2,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          },
+          "server_timing": "laravel;dur=200.62, sql;dur=87.38",
+          "server_queries": "9"
+        },
+        {
+          "ttfb_ms": 556.2000000001863,
+          "http_ms": 560.1000000000931,
+          "dom_ms": 823.7999999998137,
+          "fcp_ms": 832,
+          "heap_bytes": 64000000,
+          "encrypt": 2,
+          "decrypt": 1,
+          "crypto_ms": 44.89999999990687,
+          "crypto_bytes": 6012883,
+          "long_tasks_ms": 289,
+          "path": "/animales/1",
+          "useful_ms": 1006.45,
+          "requests": {
+            "/animales/1": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/build/assets/app-tHI1kYBP.js": 1,
+            "/images/logoblackred.png": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/perfil/foto": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/animales/1/edit": 1,
+            "/api/offline/v1/workspace/changes": 2
+          },
+          "server_timing": "laravel;dur=202.21, sql;dur=112.92",
+          "server_queries": "12"
+        },
+        {
+          "ttfb_ms": 682.5999999996275,
+          "http_ms": 685.5,
+          "dom_ms": 1247.0999999996275,
+          "fcp_ms": 976,
+          "heap_bytes": 64000000,
+          "encrypt": 1,
+          "decrypt": 1,
+          "crypto_ms": 33.89999999990687,
+          "crypto_bytes": 4145649,
+          "long_tasks_ms": 428,
+          "path": "/produccion",
+          "useful_ms": 1327.97,
+          "requests": {
+            "/produccion": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/build/assets/app-tHI1kYBP.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/images/logoblackred.png": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/perfil/foto": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          },
+          "server_timing": "laravel;dur=271.93, sql;dur=132.92",
+          "server_queries": "22"
+        },
+        {
+          "ttfb_ms": 620.3000000002794,
+          "http_ms": 623.6000000000931,
+          "dom_ms": 725.1000000000931,
+          "fcp_ms": 808,
+          "heap_bytes": 64000000,
+          "encrypt": 2,
+          "decrypt": 1,
+          "crypto_ms": 48.99999999953434,
+          "crypto_bytes": 6380716,
+          "long_tasks_ms": 278,
+          "path": "/perfil",
+          "useful_ms": 957.82,
+          "requests": {
+            "/perfil": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/build/assets/app-tHI1kYBP.js": 1,
+            "/images/logoblackred.png": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/perfil/foto": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          },
+          "server_timing": "laravel;dur=206.8, sql;dur=124.85",
+          "server_queries": "4"
+        },
+        {
+          "ttfb_ms": 753.8999999999069,
+          "http_ms": 757.3999999999069,
+          "dom_ms": 1061.5,
+          "fcp_ms": 896,
+          "heap_bytes": 64000000,
+          "encrypt": 0,
+          "decrypt": 1,
+          "crypto_ms": 16.799999999813735,
+          "crypto_bytes": 2130010,
+          "long_tasks_ms": 142,
+          "path": "/dashboard",
+          "useful_ms": 1233.22,
+          "requests": {
+            "/dashboard": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-tHI1kYBP.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "https://b.tile.openstreetmap.org/11/602/998.png": 1,
+            "https://c.tile.openstreetmap.org/11/603/998.png": 1,
+            "https://a.tile.openstreetmap.org/11/602/997.png": 1,
+            "https://b.tile.openstreetmap.org/11/603/997.png": 1,
+            "https://c.tile.openstreetmap.org/11/602/999.png": 1,
+            "https://a.tile.openstreetmap.org/11/603/999.png": 1,
+            "/perfil/foto": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          },
+          "server_timing": "laravel;dur=340.99, sql;dur=188.52",
+          "server_queries": "28"
+        }
+      ],
+      "offline": [
+        {
+          "path": "/animales",
+          "ready_ms": 896.69
+        },
+        {
+          "path": "/animales/1",
+          "ready_ms": 623.51
+        },
+        {
+          "path": "/dashboard",
+          "ready_ms": 710.6
+        }
+      ]
+    },
+    "assets": {
+      "public/build/assets/app-BSLs1ZpE.css": 127601,
+      "public/build/assets/app-CLJf7niL.js": 229963
+    },
+    "limitations": [
+      "Historical three-sample medians are a reference, not a controlled new before/after run.",
+      "Browser dataset reused with fictitious additions; navigation comparison is observational.",
+      "Full-page five-sample medians; Dashboard refreshed after specialized history ordering.",
+      "Docker absent; physical devices, real Storage and production latency not validated."
+    ],
+    "infrastructure": {
+      "composer_valid": true,
+      "apache_syntax": true,
+      "synthetic_static_gzip": true,
+      "hashed_static_cache": true,
+      "worker_revalidation": true,
+      "php82_opcache_config_accepted": true,
+      "docker_build": false
+    }
   }
 }

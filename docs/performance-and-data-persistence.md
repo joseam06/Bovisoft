@@ -145,3 +145,94 @@ Las optimizaciones de PostgreSQL/MariaDB conservan Eloquent y SQL portable; se v
 - `f61ee16` fix: preservar parámetros resueltos al validar navegación y conflictos
 
 El commit de pruebas y documentación que contiene este informe completa el respaldo de las evidencias. No se incluye ningún cambio ajeno del worktree habitual.
+
+## Continuación desde e2f34bf — 7 de diciembre de 2026
+
+Esta sección actualiza los resultados y pendientes anteriores; la evidencia original del JSON se conserva íntegra y la nueva está en `followup`. No se recrearon los worktrees ni las bases anteriores, no se modificó producción y Push continúa desactivado.
+
+### Cambios implementados
+
+- **Alertas:** páginas de 40 filas por nivel, totales completos y páginas siguientes accesibles. El catálogo offline no se recorta; el renderizado local utiliza el mismo paginador de presentación.
+- **Reproducción:** DTO de lectura con los campos necesarios, sin serializar fichas completas. Se omiten únicamente atributos opcionales nulos y no se duplican en HTML las opciones que el modelo autorizado ya rellena. Se paginan tanto eventos como estados por animal. La impresión materializa todos los resultados filtrados y después restaura la página; no se imprime solo la primera página.
+- **Dashboard:** se envían las cuatro vistas previas que ya se mostraban por grupo de agenda, junto con sus totales exactos; el Calendario conserva todos los eventos. La agenda reutiliza Salud/Potreros/Reproducción ya autorizados en la misma solicitud, conserva filtros por finca original y orden cronológico y rechaza fuentes de otra cuenta. Un comparador directo evita el costo del ordenamiento genérico de historiales.
+- **Workspace:** los pulls vacíos se validan íntegramente (cuenta, referencias y membresía). Si nada cambia y el sello de sincronización es reciente, se evita recifrar, publicar una nueva revisión y reconstruir la vista; el sello persistido se renueva como máximo una vez por minuto en reposo. Esta frecuencia no limita el acceso offline. Una revocación, cambio de referencias, perfil, datos o paginación se sigue aplicando. Cursor y pendientes se mantienen; no se cambió el protocolo criptográfico.
+- **HTML local:** se conservan patrones y se eliminan copias redundantes de filas/paginadores que se reconstruyen desde el catálogo completo. La gráfica financiera conserva su canvas dinámico. No se vuelve a crear la imagen del avatar si sus bytes ya están visibles.
+- **Fotografías:** caché efímera cifrada en el servidor, por destino/propietario/referencia, máximo 60 segundos y 1 MiB por entrada. No se amplía Cache API ni la caché HTTP; `no-store, private` continúa. La verificación de cargas siempre descarga de Storage. Fallos de caché no reemplazan ni borran originales. [Configuración y límites](storage-persistence.md#caché-privada-de-lectura-continuación-de-rendimiento).
+
+### Mediciones nuevas con 2.000 animales
+
+Mismo conjunto PostgreSQL existente, misma cuenta y fecha de referencia fijada al 6 de diciembre en Bogotá. Una pasada de calentamiento y cinco muestras por ruta; sin suites ni workloads de medición simultáneos. El JSON incluye las muestras individuales. El Dashboard se volvió a medir solo tras cambiar su comparador; las rutas no afectadas reutilizan la ronda anterior. Las cifras históricas de tres muestras no se presentan como un nuevo experimento pareado ni como prueba de significación estadística.
+
+| Ruta | Referencia e2f34bf ms | Nueva mediana ms | Consultas antes → ahora | Bytes antes → ahora |
+|---|---:|---:|---:|---:|
+| `/alertas` | 2160.16 | 750.38 | 12 → 12 | 4705342 → 298906 |
+| `/reproduccion` | 1011.91 | 327.22 | 12 → 7 | 1400596 → 533610 |
+| `/dashboard` | 978.85 | 473.56 | 27 → 22 | 1200958 → 75056 |
+| `/salud` | 129.29 | 52.94 | 11 → 11 | 46161 → 46161 |
+| `/produccion` | 529.66 | 307.42 | 21 → 21 | 483378 → 483378 |
+| `/potreros` | 51.19 | 27.50 | 10 → 10 | 95833 → 95833 |
+| `/finanzas` | 107.03 | 85.51 | 17 → 17 | 65917 → 65917 |
+| `/reportes` | 185.17 | 160.57 | 8 → 8 | 267132 → 267132 |
+| `/api/buscar?q=PERF-A-1&module=animales` | 66.09 | 42.12 | 7 → 7 | 7240 → 7240 |
+
+La reducción del cuerpo es determinista en estos escenarios: no depende de compresión ni de ocultar registros. Los controladores/consultas de Salud, Producción, Potreros, Finanzas, Reportes y GlobalSearch no se cambiaron en esta continuación. Mantienen sus conteos SQL; la subida anterior no se reprodujo de forma sostenida en estas cinco muestras. Se evita atribuir variaciones de calentamiento, SQL/host y ejecución a una regresión nueva sin evidencia. No se introdujeron índices ni cambios comerciales para ajustar métricas.
+
+El JS principal compilado queda en aproximadamente 229,96 kB (77,00 kB gzip según Vite), CSS 127,60 kB; no se afirma que el bundle disminuya.
+
+### Dashboard pequeño y comprobación pareada del servicio
+
+En una cuenta ficticia de un animal, misma base y datos, se alternó código exacto de `e2f34bf` y código nuevo: **37.58 → 29.87 ms**, **24 → 19 consultas**. Es tiempo de `DashboardInsights::forUser`, no TTFB ni la página completa. La cuenta se agregó en la base desechable existente; no se redujo ni borró el conjunto grande.
+Con 2.000 animales, la comprobación alternada del mismo servicio dio **480.55 → 407.8 ms**, 24 → 19 consultas. Se exige igualdad estricta de los indicadores/agenda completos antes y después, además de medir tiempo. El primer comparador genérico no mejoró el caso grande de manera consistente; se reemplazó por ordenamiento directo y se volvió a comprobar únicamente ese componente.
+
+### Navegación móvil y offline
+
+Chromium, 390 × 844, CPU ×4, RTT 150 ms, misma limitación de red. Se reutilizó el conjunto ficticio del navegador, con las adiciones de las pruebas funcionales; no es una comparación pareada exacta con las 100 filas de la captura anterior. Una muestra por paso, sin porcentajes ni percentiles extrapolados. La nueva captura incluye Server-Timing para separar Laravel del TTFB.
+
+| Ruta | Referencia anterior: contenido visible ms | Nueva captura: contenido visible ms | TTFB nuevo ms | Server-Timing nuevo |
+|---|---:|---:|---:|---|
+| `/dashboard` | 1977 | 1149 | 644 | laravel;dur=291.07, sql;dur=155.17 |
+| `/animales` | 3876 | 1205 | 555 | laravel;dur=200.62, sql;dur=87.38 |
+| `/animales/1` | 1473 | 1006 | 556 | laravel;dur=202.21, sql;dur=112.92 |
+| `/produccion` | 1810 | 1328 | 683 | laravel;dur=271.93, sql;dur=132.92 |
+| `/perfil` | 1416 | 958 | 620 | laravel;dur=206.8, sql;dur=124.85 |
+| `/dashboard` | 1896 | 1233 | 754 | laravel;dur=340.99, sql;dur=188.52 |
+
+En Animales, el nuevo TTFB supera el tiempo Laravel: la diferencia incluye RTT, arranque del request y cola/intermediación del servidor PHP de desarrollo/SW. No corresponde a tiempo SQL ni demuestra que el HTML más pequeño empeorara el backend. La captura anterior no tenía ese desglose y era una sola observación; no permite atribuir todo su empeoramiento a un cambio específico de código. La captura actual vuelve a mostrar contenido utilizable más pronto, con menos trabajo auxiliar.
+
+| Recarga offline | Referencia anterior ms | Nueva captura ms |
+|---|---:|---:|
+| `/animales` | 1193.02 | 896.69 |
+| `/animales/1` | 929.88 | 623.51 |
+| `/dashboard` | 961.86 | 710.60 |
+
+La recarga sigue por encima del objetivo de 300 ms con CPU ×4. Se conserva un descifrado del documento al abrir una página nueva; compartir claves/texto descifrado entre contextos o cambiar el formato del vault requiere una migración compatible que no se improvisó. El heap informado por Chromium es aproximado y no permite afirmar una reducción de memoria. No se interpreta `transferSize=0` detrás del SW como transferencia gratuita.
+
+### Validaciones focalizadas
+
+- PostgreSQL: `AlertPagingTest|ReproductionTest|SmartDashboardTest`, 6 pruebas/99 aserciones. `CompactPresentationTest`, 1/8. Tras reutilizar fuentes, `CalendarProjectionTest|CompactPresentationTest|SmartDashboardTest`, 4/51. `CalendarReadSourcesTest`, 1/4 (equivalencia de filtros y rechazo de otro propietario), repetido solo tras cambiar su ordenamiento.
+- Fotografías: pruebas anteriores más `ProfilePhotoCacheTest`, 3/45 al introducir la caché; ampliación posterior del caso de aislamiento de destino, 1/14. HTTP Storage ficticio, sin peticiones reales.
+- Node: 2 pruebas del no-op incremental, incluidas respuesta de otra cuenta, revocación sin cambios de diario, referencias y respuestas inválidas.
+- Chromium `followup_presentation.py`: pull real sin nueva revisión de la bóveda, páginas siguientes online/offline, impresión completa/restaurada, recarga offline y ancho de 390 px. Se corrigió un listener que eliminaba el estado de impresión incluso al confirmar la misma cuenta; sigue limpiándose al cambiarla/cerrar sesión.
+- `followup_native_reproduction.py`: opciones completas de filtro, población/historial filtrados, código del detalle e impresión, usando las vistas normales con el DTO compacto.
+- `online_confirmation.py`: escritura online con código oficial; pérdida de respuesta después del commit, recarga y reenvío sin duplicar; finca → animal offline, edición, eliminar/deshacer y reapertura. Se repitió porque se modificó el bucle de sincronización.
+- `npm run build`, `composer validate --no-check-publish` y sintaxis de archivos modificados. Se reutilizan las pruebas satisfactorias de los componentes no afectados.
+
+### Infraestructura y límites externos
+
+Apache de XAMPP estaba instalado aunque no figuraba en PATH. Con una configuración independiente y archivos sintéticos se comprobó sintaxis, gzip efectivo, caché inmutable únicamente en assets versionados y revalidación del SW. Se apagó solo el árbol de procesos creado por la prueba; no se modificó el servicio habitual ni sus archivos. OPcache de PHP 8.2 acepta los valores previstos (96 MiB y validación de timestamps desactivada para código inmutable). **Esto no valida la imagen Linux ni un despliegue**: Docker continúa ausente y no se instaló.
+
+Siguen pendientes build/staging Docker, Storage real, recreación de contenedor, móviles físicos, Safari/Firefox y latencia/arranque frío de producción. La caché de fotografías evita descargas repetidas en el contrato probado; no se inventan milisegundos de Supabase. Algunos módulos grandes siguen por encima de 500 ms y las recargas offline por encima de 300 ms. No se fragmentó ni cambió el formato cifrado, no se recortó historial y no se perdieron colas para perseguir un umbral. No se alteraron Render, Supabase, main, APP_KEY ni el estado de activación de Push.
+
+### Commits de esta continuación
+
+- `a05c0b6` perf: paginar alertas sin perder totales ni datos offline
+- `8584e54` perf: compactar reproducción y paginar su presentación
+- `8120fc2` perf: enviar solo las vistas previas de la agenda del dashboard
+- `fe7a546` perf: reutilizar consultas autorizadas al calcular la agenda del dashboard
+- `456fa96` perf: reutilizar lecturas privadas de fotografías sin omitir su verificación
+- `5d45820` perf: evitar cifrados y reconstrucciones en consultas sin cambios
+- `2ac47b4` perf: evitar atributos vacíos y opciones duplicadas en reproducción
+- `fb61758` perf: ordenar historiales reutilizados sin comparadores genéricos
+- `1f728c2` fix: aislar la caché privada por destino de almacenamiento
+
+El commit de evidencias que contiene esta actualización completa la publicación de la continuación. El resultado de push y el hash final se informan en el cierre.
