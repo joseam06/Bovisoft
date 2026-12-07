@@ -54,6 +54,12 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory;
     use HasProfilePhoto;
+    public function updateProfilePhoto(\Illuminate\Http\UploadedFile $photo,$storagePath='profile-photos')
+    {app(\App\Services\ProfilePhotos::class)->fromUpload($this,$photo);}
+    public function deleteProfilePhoto()
+    {app(\App\Services\ProfilePhotos::class)->delete($this);}
+    protected function profilePhotoUrl():\Illuminate\Database\Eloquent\Casts\Attribute
+    {return \Illuminate\Database\Eloquent\Casts\Attribute::get(fn():string=>$this->foto_url??asset('images/logored.png'));}
     use Notifiable;
     use TwoFactorAuthenticatable;
 
@@ -129,8 +135,8 @@ public function getFotoUrlAttribute(): ?string
         return $this->profile_photo_path;
     }
 
-    // Si es archivo local, construir URL de storage
-    return asset('storage/' . $this->profile_photo_path);
+    // A stable account-authorized URL; never disclose Storage credentials or signatures.
+    return route('profile.photo.show',['v'=>substr(hash('sha256',$this->profile_photo_path),0,20)]);
 }
 
 }

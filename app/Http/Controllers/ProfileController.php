@@ -34,62 +34,22 @@ class ProfileController extends Controller
 
     public function updatePhoto(Request $request)
     {
-        $request->validate([
-            'photo' => ['required', 'string'],
-        ]);
-
-        $user      = Auth::user();
-        $photoData = $request->input('photo');
-
-        if (!preg_match('/^data:image\/(jpeg|jpg|png|gif|webp);base64,/', $photoData)) {
-            return back()->withErrors(['photo' => 'Formato de imagen no válido.']);
-        }
-
-        $base64  = preg_replace('/^data:image\/\w+;base64,/', '', $photoData);
-        $decoded = base64_decode($base64);
-
-        if (!$decoded) {
-            return back()->withErrors(['photo' => 'No se pudo procesar la imagen.']);
-        }
-
-        if (strlen($decoded) > 5 * 1024 * 1024) {
-            return back()->withErrors(['photo' => 'La imagen no puede superar los 5 MB.']);
-        }
-
-        // Eliminar foto anterior solo si es archivo local (no URL de Google)
-        if (
-            $user->profile_photo_path &&
-            !str_starts_with($user->profile_photo_path, 'http') &&
-            Storage::disk('public')->exists($user->profile_photo_path)
-        ) {
-            Storage::disk('public')->delete($user->profile_photo_path);
-        }
-
-        $filename = 'profile_photos/' . $user->id . '_' . time() . '.jpg';
-        Storage::disk('public')->put($filename, $decoded);
-
-        $user->profile_photo_path = $filename;
-        $user->save();
-
-        return back()->with('success', 'Foto de perfil actualizada correctamente.');
+        $request->validate(['photo'=>['required','string','max:7340032']]);
+        app(\App\Services\ProfilePhotos::class)->fromDataUri($request->user(),$request->string('photo')->toString());
+        return back()->with('success','Foto de perfil actualizada correctamente.');
     }
 
-    public function deletePhoto()
+    public function deletePhoto(Request $request)
     {
-        $user = Auth::user();
-
-        // Eliminar solo si es archivo local (no URL de Google)
-        if (
-            $user->profile_photo_path &&
-            !str_starts_with($user->profile_photo_path, 'http') &&
-            Storage::disk('public')->exists($user->profile_photo_path)
-        ) {
-            Storage::disk('public')->delete($user->profile_photo_path);
-        }
-
-        $user->profile_photo_path = null;
-        $user->save();
-
-        return back()->with('success', 'Foto de perfil eliminada.');
+        $request->user()->deleteProfilePhoto();
+        return back()->with('success','Foto de perfil eliminada.');
+    }
+    public function showPhoto(Request $request)
+    {
+        try{$bytes=app(\App\Services\ProfilePhotos::class)->read($request->user());}
+        catch(\Throwable){return response('',503)->header('Cache-Control','no-store, private');}
+        $info=$bytes?@getimagesizefromstring($bytes):false;
+        if(!$info||!in_array($info['mime']??'',['image/jpeg','image/png','image/gif','image/webp']))return response('',404)->header('Cache-Control','no-store, private');
+        return response($bytes)->header('Content-Type',$info['mime'])->header('Cache-Control','no-store, private')->header('X-Content-Type-Options','nosniff')->header('Content-Security-Policy',"default-src 'none'; sandbox");
     }
 }

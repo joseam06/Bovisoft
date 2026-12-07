@@ -215,6 +215,7 @@ Route::get('/perfil', [App\Http\Controllers\ProfileController::class, 'edit'])->
 Route::patch('/perfil', [App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
 Route::patch('/perfil/password', [App\Http\Controllers\ProfileController::class, 'updatePassword'])->middleware('throttle:account-security')->name('profile.password');
 Route::post('/perfil/foto', [App\Http\Controllers\ProfileController::class, 'updatePhoto'])->name('profile.photo');
+Route::get('/perfil/foto', [App\Http\Controllers\ProfileController::class, 'showPhoto'])->name('profile.photo.show');
 Route::delete('/perfil/foto', [App\Http\Controllers\ProfileController::class, 'deletePhoto'])->name('profile.photo.delete');
 
 
