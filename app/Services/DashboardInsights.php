@@ -41,7 +41,8 @@ final class DashboardInsights {
             foreach(['finca'=>'fincas','animal'=>'animales','potrero'=>'potreros'] as $field=>$parent)if(property_exists($row,$field.'_id'))$value[$field.'_uuid']=$refs[$parent][$row->{$field.'_id'}]??null;
             $model[$module][$row->client_uuid]=$value;
         }
-        $events=Schema::hasTable('actividades')?app(CalendarEvents::class)->forUser($user,Day::parse($filters['today'])->subDays(30)->toDateString(),Day::parse($filters['today'])->addDays(14)->toDateString(),['_planning_only'=>true]+($filters['finca_id']?['finca_id'=>$filters['finca_id']]:[])):[];
+        $sources=new CalendarReadSources($user->id,$raw['salud']??collect(),$raw['potreros']??collect(),$raw['reproduccion']??collect());
+        $events=in_array('actividades',$complete,true)?app(CalendarEvents::class)->forUser($user,Day::parse($filters['today'])->subDays(30)->toDateString(),Day::parse($filters['today'])->addDays(14)->toDateString(),['_planning_only'=>true]+($filters['finca_id']?['finca_id'=>$filters['finca_id']]:[]),$sources):[];
         return ['summary'=>$this->summarize($model,$filters,$events),'fincas'=>array_values($model['fincas']??[]),'complete_modules'=>$complete];
     }
     public function summarize(array $model,array $f,array $events=[]):array{
