@@ -430,7 +430,10 @@ function startWorkspace() {
             root.querySelectorAll('form[action]').forEach(form=>{form.action='/'+module+'/'+key;form.removeAttribute('onsubmit');form.querySelectorAll('[name="base_version"]').forEach(input=>input.value=row.version);});
         };
         if(path==='/animales'){
-            const farmFilter=main.querySelector('#filtro-finca');if(farmFilter){farmFilter.replaceChildren(new Option('Todas las fincas','todas'));for(const farm of farms)farmFilter.add(new Option(farm.nombre,String(farm.id||farm.record_uuid)));}
+            main.querySelector('[data-server-pagination]')?.remove();
+            const params=new URLSearchParams(location.search);
+            for(const [id,name]of [['busqueda','q'],['filtro-tipo','tipo']]){const input=main.querySelector('#'+id);if(input)input.value=params.get(name)||'';}
+            const farmFilter=main.querySelector('#filtro-finca');if(farmFilter){farmFilter.replaceChildren(new Option('Todas las fincas','todas'));for(const farm of farms)farmFilter.add(new Option(farm.nombre,String(farm.id||farm.record_uuid)));farmFilter.value=params.get('finca_id')||'todas';}
             const body=main.querySelector('#tabla-animales tbody'),template=body?.querySelector('tr');
             if(!template)return animals.length===0;
             const pattern=template.cloneNode(true);body.replaceChildren();
@@ -455,6 +458,7 @@ function startWorkspace() {
                 const noResults=main.querySelector('#sin-resultados');if(noResults)noResults.classList.toggle('hidden',matches.length>0);
             };
             main.querySelectorAll('input[type="text"],input[type="search"],select').forEach(input=>{input.addEventListener('input',filter);input.addEventListener('change',filter);});
+            filter();
         }
         if(path==='/fincas'){
             const grid=main.querySelector('#fincas-grid'),template=grid?.querySelector('.finca-card');

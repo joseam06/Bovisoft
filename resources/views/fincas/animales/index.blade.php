@@ -58,7 +58,7 @@
                 <div>
                     <p class="text-gray-600 text-sm font-medium mb-1">Total</p>
                     <h3 class="text-3xl font-bold bg-gradient-to-r from-red-600 to-red-800 bg-clip-text text-transparent">
-                        {{ $animales->count() }}
+                        {{ $animalStats['total'] ?? $animales->count() }}
                     </h3>
                     <p class="text-red-600 text-xs mt-2 font-medium">Activos</p>
                 </div>
@@ -74,7 +74,7 @@
                 <div>
                     <p class="text-gray-600 text-sm font-medium mb-1">Vacas</p>
                     <h3 class="text-3xl font-bold bg-gradient-to-r from-pink-600 to-pink-800 bg-clip-text text-transparent">
-                        {{ $animales->where('tipo', 'vaca')->count() }}
+                        {{ $animalStats['vaca'] ?? $animales->where('tipo', 'vaca')->count() }}
                     </h3>
                     <p class="text-pink-600 text-xs mt-2 font-medium">Hembras</p>
                 </div>
@@ -90,7 +90,7 @@
                 <div>
                     <p class="text-gray-600 text-sm font-medium mb-1">Toros</p>
                     <h3 class="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
-                        {{ $animales->where('tipo', 'toro')->count() }}
+                        {{ $animalStats['toro'] ?? $animales->where('tipo', 'toro')->count() }}
                     </h3>
                     <p class="text-blue-600 text-xs mt-2 font-medium">Machos</p>
                 </div>
@@ -107,7 +107,7 @@
                 <div>
                     <p class="text-gray-600 text-sm font-medium mb-1">Novillas</p>
                     <h3 class="text-3xl font-bold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">
-                        {{ $animales->where('tipo', 'novilla')->count() }}
+                        {{ $animalStats['novilla'] ?? $animales->where('tipo', 'novilla')->count() }}
                     </h3>
                     <p class="text-purple-600 text-xs mt-2 font-medium">Jóvenes</p>
                 </div>
@@ -122,7 +122,7 @@
                 <div>
                     <p class="text-gray-600 text-sm font-medium mb-1">Terneros</p>
                     <h3 class="text-3xl font-bold bg-gradient-to-r from-green-600 to-green-800 bg-clip-text text-transparent">
-                        {{ $animales->where('tipo', 'ternero')->count() }}
+                        {{ $animalStats['ternero'] ?? $animales->where('tipo', 'ternero')->count() }}
                     </h3>
                     <p class="text-green-600 text-xs mt-2 font-medium">Crías</p>
                 </div>
@@ -138,14 +138,14 @@
 
     <!-- Búsqueda y Filtros -->
     <div class="glass-effect rounded-2xl shadow-xl p-6 border-4 border-white/50 mb-6">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <form method="GET" action="{{ route('animales.index') }}" data-animal-filters class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <!-- Búsqueda -->
             <div class="relative">
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <i class="fa-solid fa-search text-gray-400"></i>
                 </div>
                 <input type="text" 
-                       id="busqueda" 
+                       id="busqueda" name="q" value="{{ request('q') }}"
                        placeholder="Buscar por nombre o código..." 
                        class="w-full pl-12 pr-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-all">
             </div>
@@ -155,13 +155,13 @@
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <i class="fa-solid fa-filter text-gray-400"></i>
                 </div>
-                <select id="filtro-tipo" 
+                <select id="filtro-tipo" name="tipo"
                         class="w-full pl-12 pr-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-all appearance-none">
                     <option value="">Todos los tipos</option>
-                    <option value="vaca">Vacas</option>
-                    <option value="toro">Toros</option>
-                    <option value="ternero">Terneros</option>
-                    <option value="novilla">Novillas</option>
+                    <option value="vaca" @selected(request('tipo') === 'vaca')>Vacas</option>
+                    <option value="toro" @selected(request('tipo') === 'toro')>Toros</option>
+                    <option value="ternero" @selected(request('tipo') === 'ternero')>Terneros</option>
+                    <option value="novilla" @selected(request('tipo') === 'novilla')>Novillas</option>
                 </select>
             </div>
 
@@ -170,15 +170,15 @@
                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <i class="fa-solid fa-home text-gray-400"></i>
                 </div>
-                <select id="filtro-finca" 
+                <select id="filtro-finca" name="finca_id"
                         class="w-full pl-12 pr-4 py-3 border-2 border-gray-300 rounded-xl focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-all appearance-none">
                     <option value="">Todas las fincas</option>
-                    @foreach($animales->pluck('finca')->unique() as $finca)
-                        <option value="{{ $finca->id }}">{{ $finca->nombre }}</option>
+                    @foreach(($filterFarms ?? $animales->pluck('finca')->unique()) as $finca)
+                        <option value="{{ $finca->id }}" @selected((string)request('finca_id') === (string)$finca->id)>{{ $finca->nombre }}</option>
                     @endforeach
                 </select>
             </div>
-        </div>
+        </form>
     </div>
 
     <!-- Lista de Animales -->
@@ -308,6 +308,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                @isset($pagination)<div data-server-pagination class="p-4">{{ $pagination->links() }}</div>@endisset
             </div>
 
             <!-- Mensaje sin resultados (oculto por defecto) -->
@@ -334,50 +335,10 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const busqueda = document.getElementById('busqueda');
-    const filtroTipo = document.getElementById('filtro-tipo');
-    const filtroFinca = document.getElementById('filtro-finca');
-    const filas = document.querySelectorAll('.animal-row');
-    const sinResultados = document.getElementById('sin-resultados');
-    const tbody = document.querySelector('#tabla-animales tbody');
-
-    function filtrarAnimales() {
-        const textoBusqueda = busqueda.value.toLowerCase();
-        const tipoSeleccionado = filtroTipo.value;
-        const fincaSeleccionada = filtroFinca.value;
-        let visibles = 0;
-
-        filas.forEach(function(fila) {
-            const nombre = fila.getAttribute('data-nombre');
-            const codigo = fila.getAttribute('data-codigo');
-            const tipo = fila.getAttribute('data-tipo');
-            const finca = fila.getAttribute('data-finca');
-
-            const coincideBusqueda = nombre.includes(textoBusqueda) || codigo.includes(textoBusqueda);
-            const coincideTipo = !tipoSeleccionado || tipo === tipoSeleccionado;
-            const coincideFinca = !fincaSeleccionada || finca === fincaSeleccionada;
-
-            if (coincideBusqueda && coincideTipo && coincideFinca) {
-                fila.style.display = '';
-                visibles++;
-            } else {
-                fila.style.display = 'none';
-            }
-        });
-
-        if (visibles === 0) {
-            tbody.style.display = 'none';
-            sinResultados.classList.remove('hidden');
-        } else {
-            tbody.style.display = '';
-            sinResultados.classList.add('hidden');
-        }
-    }
-
-    busqueda.addEventListener('keyup', filtrarAnimales);
-    filtroTipo.addEventListener('change', filtrarAnimales);
-    filtroFinca.addEventListener('change', filtrarAnimales);
+document.addEventListener('DOMContentLoaded',function(){
+    const form=document.querySelector('[data-animal-filters]');if(!form)return;
+    let timer;form.querySelector('[name=q]').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{if(form.isConnected)form.requestSubmit();},500);});
+    form.querySelectorAll('select').forEach(input=>input.addEventListener('change',()=>form.requestSubmit()));
 });
 </script>
 @endsection
