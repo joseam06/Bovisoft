@@ -1,0 +1,2768 @@
+{
+  "backend": {
+    "0a19701": {
+      "1": {
+        "version": "0a19701",
+        "animals": 1,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 107.48,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 53.08,
+            "queries": 19,
+            "sql_ms": 18.15,
+            "bytes": 59803,
+            "peak_mib": 30
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 20.44,
+            "queries": 6,
+            "sql_ms": 6.59,
+            "bytes": 41225,
+            "peak_mib": 30
+          },
+          {
+            "route": "/animales",
+            "median_ms": 26.02,
+            "queries": 5,
+            "sql_ms": 5.87,
+            "bytes": 45830,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 37.94,
+            "queries": 9,
+            "sql_ms": 10.23,
+            "bytes": 42456,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 26.47,
+            "queries": 10,
+            "sql_ms": 7.38,
+            "bytes": 41952,
+            "peak_mib": 32
+          },
+          {
+            "route": "/salud",
+            "median_ms": 40.52,
+            "queries": 11,
+            "sql_ms": 17.03,
+            "bytes": 46223,
+            "peak_mib": 32
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 79.55,
+            "queries": 21,
+            "sql_ms": 32.03,
+            "bytes": 45179,
+            "peak_mib": 32
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 63.58,
+            "queries": 15,
+            "sql_ms": 28.73,
+            "bytes": 41391,
+            "peak_mib": 32
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 30.21,
+            "queries": 7,
+            "sql_ms": 7.41,
+            "bytes": 37121,
+            "peak_mib": 32
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 37.38,
+            "queries": 8,
+            "sql_ms": 13.77,
+            "bytes": 50695,
+            "peak_mib": 32
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 20.46,
+            "queries": 3,
+            "sql_ms": 3.01,
+            "bytes": 46379,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 28.49,
+            "queries": 9,
+            "sql_ms": 13.72,
+            "bytes": 452,
+            "peak_mib": 34
+          }
+        ]
+      },
+      "25": {
+        "version": "0a19701",
+        "animals": 25,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 124,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 53.52,
+            "queries": 19,
+            "sql_ms": 18.1,
+            "bytes": 62413,
+            "peak_mib": 30
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 19.33,
+            "queries": 6,
+            "sql_ms": 5.21,
+            "bytes": 41227,
+            "peak_mib": 30
+          },
+          {
+            "route": "/animales",
+            "median_ms": 36.09,
+            "queries": 5,
+            "sql_ms": 5.18,
+            "bytes": 184040,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 33.04,
+            "queries": 9,
+            "sql_ms": 9.75,
+            "bytes": 42456,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 38.8,
+            "queries": 10,
+            "sql_ms": 12.86,
+            "bytes": 41956,
+            "peak_mib": 32
+          },
+          {
+            "route": "/salud",
+            "median_ms": 46.61,
+            "queries": 11,
+            "sql_ms": 15.74,
+            "bytes": 46226,
+            "peak_mib": 32
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 76.53,
+            "queries": 21,
+            "sql_ms": 26.6,
+            "bytes": 109299,
+            "peak_mib": 32
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 91.16,
+            "queries": 17,
+            "sql_ms": 38.42,
+            "bytes": 53952,
+            "peak_mib": 32
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 59.13,
+            "queries": 7,
+            "sql_ms": 8.9,
+            "bytes": 81268,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 40.44,
+            "queries": 8,
+            "sql_ms": 13.6,
+            "bytes": 53149,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 18.7,
+            "queries": 3,
+            "sql_ms": 2.79,
+            "bytes": 46379,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 35.73,
+            "queries": 10,
+            "sql_ms": 16.04,
+            "bytes": 2893,
+            "peak_mib": 34
+          }
+        ]
+      },
+      "100": {
+        "version": "0a19701",
+        "animals": 100,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 120.55,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 83,
+            "queries": 19,
+            "sql_ms": 23.71,
+            "bytes": 62426,
+            "peak_mib": 32
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 19.79,
+            "queries": 6,
+            "sql_ms": 6.03,
+            "bytes": 41229,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales",
+            "median_ms": 83.76,
+            "queries": 5,
+            "sql_ms": 7.33,
+            "bytes": 616124,
+            "peak_mib": 36
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 36.67,
+            "queries": 9,
+            "sql_ms": 10.45,
+            "bytes": 42456,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 37.68,
+            "queries": 11,
+            "sql_ms": 13.32,
+            "bytes": 41960,
+            "peak_mib": 32
+          },
+          {
+            "route": "/salud",
+            "median_ms": 53.21,
+            "queries": 11,
+            "sql_ms": 28.83,
+            "bytes": 46229,
+            "peak_mib": 32
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 107.59,
+            "queries": 21,
+            "sql_ms": 41.79,
+            "bytes": 126523,
+            "peak_mib": 34
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 98.5,
+            "queries": 17,
+            "sql_ms": 43.27,
+            "bytes": 53948,
+            "peak_mib": 34
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 100.84,
+            "queries": 7,
+            "sql_ms": 14.79,
+            "bytes": 219273,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 33.85,
+            "queries": 8,
+            "sql_ms": 10.73,
+            "bytes": 60881,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 18.24,
+            "queries": 3,
+            "sql_ms": 3.54,
+            "bytes": 46379,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 41.86,
+            "queries": 9,
+            "sql_ms": 18.89,
+            "bytes": 3140,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "500": {
+        "version": "0a19701",
+        "animals": 500,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 115.25,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 276.54,
+            "queries": 19,
+            "sql_ms": 69.98,
+            "bytes": 62436,
+            "peak_mib": 34
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 46.67,
+            "queries": 18,
+            "sql_ms": 22.24,
+            "bytes": 57077,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales",
+            "median_ms": 266.12,
+            "queries": 5,
+            "sql_ms": 16.65,
+            "bytes": 2923676,
+            "peak_mib": 52
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 34.65,
+            "queries": 9,
+            "sql_ms": 8.81,
+            "bytes": 42456,
+            "peak_mib": 36
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 41.97,
+            "queries": 10,
+            "sql_ms": 10.68,
+            "bytes": 63096,
+            "peak_mib": 36
+          },
+          {
+            "route": "/salud",
+            "median_ms": 158.74,
+            "queries": 11,
+            "sql_ms": 135.17,
+            "bytes": 46229,
+            "peak_mib": 36
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 288.61,
+            "queries": 21,
+            "sql_ms": 148.56,
+            "bytes": 204408,
+            "peak_mib": 38
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 73.32,
+            "queries": 17,
+            "sql_ms": 34.44,
+            "bytes": 56466,
+            "peak_mib": 38
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 442.14,
+            "queries": 7,
+            "sql_ms": 73.3,
+            "bytes": 962497,
+            "peak_mib": 42
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 61.12,
+            "queries": 8,
+            "sql_ms": 15.45,
+            "bytes": 103636,
+            "peak_mib": 38
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 17.19,
+            "queries": 3,
+            "sql_ms": 2.9,
+            "bytes": 46379,
+            "peak_mib": 38
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 38.28,
+            "queries": 9,
+            "sql_ms": 27.37,
+            "bytes": 5557,
+            "peak_mib": 40
+          }
+        ]
+      },
+      "2000": {
+        "version": "0a19701",
+        "animals": 2000,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 104.9,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 756.75,
+            "queries": 19,
+            "sql_ms": 106.56,
+            "bytes": 62449,
+            "peak_mib": 44
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 132.4,
+            "queries": 63,
+            "sql_ms": 80.74,
+            "bytes": 116574,
+            "peak_mib": 44
+          },
+          {
+            "route": "/animales",
+            "median_ms": 1026.1,
+            "queries": 5,
+            "sql_ms": 22.44,
+            "bytes": 11586126,
+            "peak_mib": 98
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 27.43,
+            "queries": 9,
+            "sql_ms": 7.69,
+            "bytes": 42456,
+            "peak_mib": 50
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 35.64,
+            "queries": 10,
+            "sql_ms": 9.32,
+            "bytes": 95956,
+            "peak_mib": 52
+          },
+          {
+            "route": "/salud",
+            "median_ms": 79.54,
+            "queries": 11,
+            "sql_ms": 42.6,
+            "bytes": 46232,
+            "peak_mib": 52
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 395.55,
+            "queries": 21,
+            "sql_ms": 74.37,
+            "bytes": 483394,
+            "peak_mib": 54
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 102.29,
+            "queries": 17,
+            "sql_ms": 54.08,
+            "bytes": 65933,
+            "peak_mib": 52
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 1504.51,
+            "queries": 7,
+            "sql_ms": 39.08,
+            "bytes": 3752635,
+            "peak_mib": 70
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 169.55,
+            "queries": 8,
+            "sql_ms": 37.14,
+            "bytes": 266983,
+            "peak_mib": 56
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 30.83,
+            "queries": 3,
+            "sql_ms": 4.39,
+            "bytes": 46379,
+            "peak_mib": 56
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 405.7,
+            "queries": 9,
+            "sql_ms": 364.86,
+            "bytes": 7240,
+            "peak_mib": 56
+          }
+        ]
+      }
+    },
+    "a207d27": {
+      "1": {
+        "version": "a207d27",
+        "animals": 1,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 223.94,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 54.68,
+            "queries": 19,
+            "sql_ms": 20.73,
+            "bytes": 59803,
+            "peak_mib": 30
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 24.66,
+            "queries": 6,
+            "sql_ms": 6.48,
+            "bytes": 41225,
+            "peak_mib": 30
+          },
+          {
+            "route": "/animales",
+            "median_ms": 31.19,
+            "queries": 6,
+            "sql_ms": 7.54,
+            "bytes": 45830,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 41.16,
+            "queries": 9,
+            "sql_ms": 10.74,
+            "bytes": 42456,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 36.53,
+            "queries": 10,
+            "sql_ms": 9.25,
+            "bytes": 41952,
+            "peak_mib": 32
+          },
+          {
+            "route": "/salud",
+            "median_ms": 36.13,
+            "queries": 11,
+            "sql_ms": 14.59,
+            "bytes": 46223,
+            "peak_mib": 32
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 71.7,
+            "queries": 21,
+            "sql_ms": 25.59,
+            "bytes": 45179,
+            "peak_mib": 32
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 68.81,
+            "queries": 16,
+            "sql_ms": 32.41,
+            "bytes": 41391,
+            "peak_mib": 32
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 36.23,
+            "queries": 7,
+            "sql_ms": 9.04,
+            "bytes": 37121,
+            "peak_mib": 32
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 36.94,
+            "queries": 8,
+            "sql_ms": 12.86,
+            "bytes": 50695,
+            "peak_mib": 32
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 24.42,
+            "queries": 3,
+            "sql_ms": 2.77,
+            "bytes": 46379,
+            "peak_mib": 32
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 17.33,
+            "queries": 7,
+            "sql_ms": 5.98,
+            "bytes": 452,
+            "peak_mib": 34
+          }
+        ]
+      },
+      "25": {
+        "version": "a207d27",
+        "animals": 25,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 108.97,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 55.75,
+            "queries": 19,
+            "sql_ms": 21.26,
+            "bytes": 62413,
+            "peak_mib": 30
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 19.23,
+            "queries": 6,
+            "sql_ms": 5.14,
+            "bytes": 41227,
+            "peak_mib": 30
+          },
+          {
+            "route": "/animales",
+            "median_ms": 38.52,
+            "queries": 5,
+            "sql_ms": 5.72,
+            "bytes": 184040,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 33.43,
+            "queries": 9,
+            "sql_ms": 8.38,
+            "bytes": 42456,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 36.09,
+            "queries": 10,
+            "sql_ms": 12.02,
+            "bytes": 41956,
+            "peak_mib": 32
+          },
+          {
+            "route": "/salud",
+            "median_ms": 43.22,
+            "queries": 11,
+            "sql_ms": 18.63,
+            "bytes": 46226,
+            "peak_mib": 32
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 94.26,
+            "queries": 21,
+            "sql_ms": 31.32,
+            "bytes": 109299,
+            "peak_mib": 32
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 68.08,
+            "queries": 17,
+            "sql_ms": 31.29,
+            "bytes": 53952,
+            "peak_mib": 32
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 43.32,
+            "queries": 7,
+            "sql_ms": 6.18,
+            "bytes": 81268,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 39.47,
+            "queries": 9,
+            "sql_ms": 9.37,
+            "bytes": 53149,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 17.28,
+            "queries": 3,
+            "sql_ms": 2.64,
+            "bytes": 46379,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 19.71,
+            "queries": 7,
+            "sql_ms": 8.07,
+            "bytes": 2893,
+            "peak_mib": 34
+          }
+        ]
+      },
+      "100": {
+        "version": "a207d27",
+        "animals": 100,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 108.77,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 77.4,
+            "queries": 19,
+            "sql_ms": 20.15,
+            "bytes": 62426,
+            "peak_mib": 32
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 22.71,
+            "queries": 6,
+            "sql_ms": 6.26,
+            "bytes": 41229,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales",
+            "median_ms": 79.25,
+            "queries": 5,
+            "sql_ms": 5.94,
+            "bytes": 616124,
+            "peak_mib": 36
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 35.03,
+            "queries": 9,
+            "sql_ms": 10.23,
+            "bytes": 42456,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 36.99,
+            "queries": 10,
+            "sql_ms": 11.99,
+            "bytes": 41960,
+            "peak_mib": 32
+          },
+          {
+            "route": "/salud",
+            "median_ms": 46.4,
+            "queries": 11,
+            "sql_ms": 20.15,
+            "bytes": 46229,
+            "peak_mib": 32
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 85.61,
+            "queries": 21,
+            "sql_ms": 32.48,
+            "bytes": 126523,
+            "peak_mib": 34
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 69.01,
+            "queries": 17,
+            "sql_ms": 40.02,
+            "bytes": 53948,
+            "peak_mib": 34
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 95.42,
+            "queries": 7,
+            "sql_ms": 10.15,
+            "bytes": 219273,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 33.78,
+            "queries": 8,
+            "sql_ms": 9.78,
+            "bytes": 60881,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 17.95,
+            "queries": 3,
+            "sql_ms": 2.54,
+            "bytes": 46379,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 20.71,
+            "queries": 7,
+            "sql_ms": 8.24,
+            "bytes": 3140,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "500": {
+        "version": "a207d27",
+        "animals": 500,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 128.97,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 240.38,
+            "queries": 19,
+            "sql_ms": 83.2,
+            "bytes": 62436,
+            "peak_mib": 34
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 56.92,
+            "queries": 18,
+            "sql_ms": 24.95,
+            "bytes": 57077,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales",
+            "median_ms": 328.32,
+            "queries": 5,
+            "sql_ms": 17.06,
+            "bytes": 2923676,
+            "peak_mib": 52
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 25.86,
+            "queries": 9,
+            "sql_ms": 6.35,
+            "bytes": 42456,
+            "peak_mib": 36
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 41.06,
+            "queries": 10,
+            "sql_ms": 11.64,
+            "bytes": 63096,
+            "peak_mib": 36
+          },
+          {
+            "route": "/salud",
+            "median_ms": 181.8,
+            "queries": 11,
+            "sql_ms": 158.74,
+            "bytes": 46229,
+            "peak_mib": 36
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 307.32,
+            "queries": 21,
+            "sql_ms": 170.79,
+            "bytes": 204408,
+            "peak_mib": 38
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 82.85,
+            "queries": 17,
+            "sql_ms": 46.36,
+            "bytes": 56466,
+            "peak_mib": 38
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 467.25,
+            "queries": 7,
+            "sql_ms": 69.34,
+            "bytes": 962497,
+            "peak_mib": 42
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 81.01,
+            "queries": 8,
+            "sql_ms": 21.03,
+            "bytes": 103636,
+            "peak_mib": 38
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 17.34,
+            "queries": 3,
+            "sql_ms": 2.71,
+            "bytes": 46379,
+            "peak_mib": 38
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 30.43,
+            "queries": 7,
+            "sql_ms": 16.61,
+            "bytes": 5557,
+            "peak_mib": 40
+          }
+        ]
+      },
+      "2000": {
+        "version": "a207d27",
+        "animals": 2000,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 104.52,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 744.77,
+            "queries": 19,
+            "sql_ms": 88.12,
+            "bytes": 62449,
+            "peak_mib": 44
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 220.29,
+            "queries": 63,
+            "sql_ms": 134.47,
+            "bytes": 116574,
+            "peak_mib": 44
+          },
+          {
+            "route": "/animales",
+            "median_ms": 1089.75,
+            "queries": 5,
+            "sql_ms": 30.89,
+            "bytes": 11586126,
+            "peak_mib": 98
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 35.26,
+            "queries": 9,
+            "sql_ms": 10.69,
+            "bytes": 42456,
+            "peak_mib": 50
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 36.96,
+            "queries": 10,
+            "sql_ms": 8.74,
+            "bytes": 95956,
+            "peak_mib": 52
+          },
+          {
+            "route": "/salud",
+            "median_ms": 58.67,
+            "queries": 11,
+            "sql_ms": 40.09,
+            "bytes": 46232,
+            "peak_mib": 52
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 364.37,
+            "queries": 21,
+            "sql_ms": 90.02,
+            "bytes": 483394,
+            "peak_mib": 54
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 113.74,
+            "queries": 17,
+            "sql_ms": 80.74,
+            "bytes": 65933,
+            "peak_mib": 52
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 1528.18,
+            "queries": 7,
+            "sql_ms": 44.79,
+            "bytes": 3752635,
+            "peak_mib": 70
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 186.41,
+            "queries": 8,
+            "sql_ms": 46.84,
+            "bytes": 266983,
+            "peak_mib": 56
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 24.03,
+            "queries": 3,
+            "sql_ms": 3.42,
+            "bytes": 46379,
+            "peak_mib": 56
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 51.36,
+            "queries": 7,
+            "sql_ms": 31.68,
+            "bytes": 7240,
+            "peak_mib": 56
+          }
+        ]
+      }
+    },
+    "before": {
+      "1": {
+        "version": "before",
+        "animals": 1,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 111.9,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 90.71,
+            "queries": 31,
+            "sql_ms": 42.42,
+            "bytes": 50795,
+            "peak_mib": 32
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 19.66,
+            "queries": 6,
+            "sql_ms": 5.25,
+            "bytes": 41936,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales",
+            "median_ms": 19.43,
+            "queries": 5,
+            "sql_ms": 4.5,
+            "bytes": 46541,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 31.51,
+            "queries": 11,
+            "sql_ms": 9.66,
+            "bytes": 43842,
+            "peak_mib": 32
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 38.56,
+            "queries": 10,
+            "sql_ms": 13.29,
+            "bytes": 42663,
+            "peak_mib": 34
+          },
+          {
+            "route": "/salud",
+            "median_ms": 40.94,
+            "queries": 11,
+            "sql_ms": 17.16,
+            "bytes": 46934,
+            "peak_mib": 34
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 80.33,
+            "queries": 21,
+            "sql_ms": 32.46,
+            "bytes": 45890,
+            "peak_mib": 34
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 88.48,
+            "queries": 15,
+            "sql_ms": 39.24,
+            "bytes": 42102,
+            "peak_mib": 34
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 62.65,
+            "queries": 14,
+            "sql_ms": 23.2,
+            "bytes": 37832,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 37.87,
+            "queries": 8,
+            "sql_ms": 12.3,
+            "bytes": 51626,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 18.53,
+            "queries": 3,
+            "sql_ms": 3.23,
+            "bytes": 50952,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 26.1,
+            "queries": 7,
+            "sql_ms": 9.71,
+            "bytes": 452,
+            "peak_mib": 36
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 69.47,
+            "queries": 13,
+            "sql_ms": 25.61,
+            "bytes": 31618,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 40.21,
+            "queries": 10,
+            "sql_ms": 13.94,
+            "bytes": 31972,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "25": {
+        "version": "before",
+        "animals": 25,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 117.22,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 158.81,
+            "queries": 31,
+            "sql_ms": 43.99,
+            "bytes": 65688,
+            "peak_mib": 34
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 20.27,
+            "queries": 6,
+            "sql_ms": 5.35,
+            "bytes": 41938,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales",
+            "median_ms": 30.66,
+            "queries": 5,
+            "sql_ms": 4.51,
+            "bytes": 184751,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 37.96,
+            "queries": 11,
+            "sql_ms": 12.19,
+            "bytes": 43842,
+            "peak_mib": 34
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 27.57,
+            "queries": 10,
+            "sql_ms": 9.1,
+            "bytes": 42667,
+            "peak_mib": 34
+          },
+          {
+            "route": "/salud",
+            "median_ms": 35.38,
+            "queries": 11,
+            "sql_ms": 16.67,
+            "bytes": 46937,
+            "peak_mib": 34
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 87.45,
+            "queries": 21,
+            "sql_ms": 30.44,
+            "bytes": 110010,
+            "peak_mib": 34
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 89.61,
+            "queries": 17,
+            "sql_ms": 44.1,
+            "bytes": 54663,
+            "peak_mib": 34
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 97.66,
+            "queries": 14,
+            "sql_ms": 23.69,
+            "bytes": 92893,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 44.75,
+            "queries": 8,
+            "sql_ms": 14.49,
+            "bytes": 54080,
+            "peak_mib": 36
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 20.56,
+            "queries": 3,
+            "sql_ms": 2.49,
+            "bytes": 50952,
+            "peak_mib": 36
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 20.56,
+            "queries": 7,
+            "sql_ms": 8.15,
+            "bytes": 2893,
+            "peak_mib": 36
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 55.27,
+            "queries": 13,
+            "sql_ms": 23.58,
+            "bytes": 39006,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 38.57,
+            "queries": 12,
+            "sql_ms": 11.01,
+            "bytes": 47822,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "100": {
+        "version": "before",
+        "animals": 100,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 108.06,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 277.22,
+            "queries": 31,
+            "sql_ms": 71.68,
+            "bytes": 107913,
+            "peak_mib": 36
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 22.45,
+            "queries": 6,
+            "sql_ms": 5.46,
+            "bytes": 41940,
+            "peak_mib": 36
+          },
+          {
+            "route": "/animales",
+            "median_ms": 98.95,
+            "queries": 5,
+            "sql_ms": 8.42,
+            "bytes": 616835,
+            "peak_mib": 38
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 44.09,
+            "queries": 11,
+            "sql_ms": 13.66,
+            "bytes": 43842,
+            "peak_mib": 38
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 41.41,
+            "queries": 10,
+            "sql_ms": 12.73,
+            "bytes": 42671,
+            "peak_mib": 38
+          },
+          {
+            "route": "/salud",
+            "median_ms": 54.54,
+            "queries": 11,
+            "sql_ms": 26.64,
+            "bytes": 46940,
+            "peak_mib": 38
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 136.5,
+            "queries": 21,
+            "sql_ms": 47.44,
+            "bytes": 127234,
+            "peak_mib": 38
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 97.89,
+            "queries": 17,
+            "sql_ms": 42.79,
+            "bytes": 54659,
+            "peak_mib": 38
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 280.58,
+            "queries": 14,
+            "sql_ms": 30.07,
+            "bytes": 268892,
+            "peak_mib": 38
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 38.23,
+            "queries": 8,
+            "sql_ms": 14.88,
+            "bytes": 61812,
+            "peak_mib": 38
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 24.9,
+            "queries": 3,
+            "sql_ms": 3.14,
+            "bytes": 50952,
+            "peak_mib": 38
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 21.23,
+            "queries": 7,
+            "sql_ms": 8.71,
+            "bytes": 3140,
+            "peak_mib": 38
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 78.32,
+            "queries": 13,
+            "sql_ms": 20.53,
+            "bytes": 67424,
+            "peak_mib": 38
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 79.39,
+            "queries": 12,
+            "sql_ms": 19.24,
+            "bytes": 98181,
+            "peak_mib": 38
+          }
+        ]
+      },
+      "500": {
+        "version": "before",
+        "animals": 500,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 205.69,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 935.01,
+            "queries": 31,
+            "sql_ms": 148.19,
+            "bytes": 336864,
+            "peak_mib": 44
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 45.32,
+            "queries": 18,
+            "sql_ms": 17.93,
+            "bytes": 57788,
+            "peak_mib": 44
+          },
+          {
+            "route": "/animales",
+            "median_ms": 272.53,
+            "queries": 5,
+            "sql_ms": 16.07,
+            "bytes": 2924387,
+            "peak_mib": 62
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 38.79,
+            "queries": 11,
+            "sql_ms": 12.23,
+            "bytes": 43842,
+            "peak_mib": 46
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 30.97,
+            "queries": 10,
+            "sql_ms": 9.62,
+            "bytes": 63807,
+            "peak_mib": 46
+          },
+          {
+            "route": "/salud",
+            "median_ms": 150.53,
+            "queries": 11,
+            "sql_ms": 137.72,
+            "bytes": 46940,
+            "peak_mib": 46
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 285.55,
+            "queries": 21,
+            "sql_ms": 174.8,
+            "bytes": 205119,
+            "peak_mib": 46
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 70.89,
+            "queries": 17,
+            "sql_ms": 32.01,
+            "bytes": 57177,
+            "peak_mib": 46
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 1019.81,
+            "queries": 14,
+            "sql_ms": 123.09,
+            "bytes": 1202278,
+            "peak_mib": 52
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 72.61,
+            "queries": 8,
+            "sql_ms": 23.26,
+            "bytes": 104567,
+            "peak_mib": 46
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 18.86,
+            "queries": 3,
+            "sql_ms": 2.81,
+            "bytes": 50952,
+            "peak_mib": 46
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 27.83,
+            "queries": 7,
+            "sql_ms": 14.61,
+            "bytes": 5557,
+            "peak_mib": 46
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 218.51,
+            "queries": 13,
+            "sql_ms": 35.48,
+            "bytes": 215136,
+            "peak_mib": 46
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 227.85,
+            "queries": 12,
+            "sql_ms": 23.01,
+            "bytes": 371193,
+            "peak_mib": 48
+          }
+        ]
+      },
+      "2000": {
+        "version": "before",
+        "animals": 2000,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 113.93,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 3331.67,
+            "queries": 31,
+            "sql_ms": 321.22,
+            "bytes": 1201138,
+            "peak_mib": 84
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 158.75,
+            "queries": 63,
+            "sql_ms": 82.01,
+            "bytes": 117285,
+            "peak_mib": 78
+          },
+          {
+            "route": "/animales",
+            "median_ms": 1240.42,
+            "queries": 5,
+            "sql_ms": 26.17,
+            "bytes": 11586837,
+            "peak_mib": 126
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 47.1,
+            "queries": 11,
+            "sql_ms": 13.29,
+            "bytes": 43842,
+            "peak_mib": 78
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 40.58,
+            "queries": 10,
+            "sql_ms": 11.39,
+            "bytes": 96667,
+            "peak_mib": 78
+          },
+          {
+            "route": "/salud",
+            "median_ms": 67.72,
+            "queries": 11,
+            "sql_ms": 51.63,
+            "bytes": 46943,
+            "peak_mib": 78
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 385.09,
+            "queries": 21,
+            "sql_ms": 93.42,
+            "bytes": 484105,
+            "peak_mib": 82
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 93.03,
+            "queries": 17,
+            "sql_ms": 51.08,
+            "bytes": 66644,
+            "peak_mib": 80
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 2884.93,
+            "queries": 14,
+            "sql_ms": 178.3,
+            "bytes": 4706124,
+            "peak_mib": 104
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 178.03,
+            "queries": 8,
+            "sql_ms": 37.31,
+            "bytes": 267914,
+            "peak_mib": 80
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 25.53,
+            "queries": 4,
+            "sql_ms": 4.39,
+            "bytes": 50952,
+            "peak_mib": 80
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 61.22,
+            "queries": 7,
+            "sql_ms": 30.56,
+            "bytes": 7240,
+            "peak_mib": 80
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 698.04,
+            "queries": 13,
+            "sql_ms": 115.35,
+            "bytes": 775652,
+            "peak_mib": 84
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 906.47,
+            "queries": 12,
+            "sql_ms": 140.75,
+            "bytes": 1401378,
+            "peak_mib": 88
+          }
+        ]
+      }
+    },
+    "after": {
+      "1": {
+        "version": "after",
+        "animals": 1,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 124.17,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 123.84,
+            "queries": 27,
+            "sql_ms": 57.24,
+            "bytes": 50043,
+            "peak_mib": 32
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 28.48,
+            "queries": 3,
+            "sql_ms": 4.12,
+            "bytes": 41154,
+            "peak_mib": 32
+          },
+          {
+            "route": "/animales",
+            "median_ms": 28.56,
+            "queries": 8,
+            "sql_ms": 6.16,
+            "bytes": 44489,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 37.73,
+            "queries": 11,
+            "sql_ms": 12.88,
+            "bytes": 43060,
+            "peak_mib": 34
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 37.76,
+            "queries": 10,
+            "sql_ms": 12.34,
+            "bytes": 41881,
+            "peak_mib": 34
+          },
+          {
+            "route": "/salud",
+            "median_ms": 39.29,
+            "queries": 11,
+            "sql_ms": 13.98,
+            "bytes": 46152,
+            "peak_mib": 34
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 89.69,
+            "queries": 21,
+            "sql_ms": 29.8,
+            "bytes": 45163,
+            "peak_mib": 34
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 78.4,
+            "queries": 15,
+            "sql_ms": 39.09,
+            "bytes": 41375,
+            "peak_mib": 34
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 39.01,
+            "queries": 12,
+            "sql_ms": 14.5,
+            "bytes": 37050,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 26.25,
+            "queries": 8,
+            "sql_ms": 8.68,
+            "bytes": 50844,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 21.68,
+            "queries": 3,
+            "sql_ms": 2.86,
+            "bytes": 50188,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 19.74,
+            "queries": 7,
+            "sql_ms": 8.57,
+            "bytes": 452,
+            "peak_mib": 34
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 50.47,
+            "queries": 13,
+            "sql_ms": 18.59,
+            "bytes": 30836,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 29.57,
+            "queries": 10,
+            "sql_ms": 10.13,
+            "bytes": 31190,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "25": {
+        "version": "after",
+        "animals": 25,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 130.08,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 101.86,
+            "queries": 27,
+            "sql_ms": 43.19,
+            "bytes": 64936,
+            "peak_mib": 32
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 19.26,
+            "queries": 3,
+            "sql_ms": 3.03,
+            "bytes": 41156,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales",
+            "median_ms": 37.25,
+            "queries": 8,
+            "sql_ms": 9.29,
+            "bytes": 182699,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 39.05,
+            "queries": 11,
+            "sql_ms": 11.12,
+            "bytes": 43060,
+            "peak_mib": 34
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 27.25,
+            "queries": 10,
+            "sql_ms": 7.87,
+            "bytes": 41885,
+            "peak_mib": 34
+          },
+          {
+            "route": "/salud",
+            "median_ms": 28.78,
+            "queries": 11,
+            "sql_ms": 11.96,
+            "bytes": 46155,
+            "peak_mib": 34
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 75.79,
+            "queries": 21,
+            "sql_ms": 28.98,
+            "bytes": 109283,
+            "peak_mib": 34
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 69.09,
+            "queries": 17,
+            "sql_ms": 31.77,
+            "bytes": 53936,
+            "peak_mib": 34
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 58.14,
+            "queries": 12,
+            "sql_ms": 16.09,
+            "bytes": 92111,
+            "peak_mib": 34
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 29.47,
+            "queries": 8,
+            "sql_ms": 10.2,
+            "bytes": 53298,
+            "peak_mib": 34
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 18.44,
+            "queries": 3,
+            "sql_ms": 2.45,
+            "bytes": 50188,
+            "peak_mib": 34
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 18.51,
+            "queries": 7,
+            "sql_ms": 6.8,
+            "bytes": 2893,
+            "peak_mib": 36
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 53.31,
+            "queries": 13,
+            "sql_ms": 17.75,
+            "bytes": 38224,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 44.21,
+            "queries": 12,
+            "sql_ms": 14.61,
+            "bytes": 47040,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "100": {
+        "version": "after",
+        "animals": 100,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 106.38,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 115.08,
+            "queries": 27,
+            "sql_ms": 50.42,
+            "bytes": 107155,
+            "peak_mib": 34
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 17.58,
+            "queries": 3,
+            "sql_ms": 2.83,
+            "bytes": 41158,
+            "peak_mib": 34
+          },
+          {
+            "route": "/animales",
+            "median_ms": 49.77,
+            "queries": 8,
+            "sql_ms": 11.97,
+            "bytes": 331728,
+            "peak_mib": 36
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 35.28,
+            "queries": 11,
+            "sql_ms": 14,
+            "bytes": 43060,
+            "peak_mib": 34
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 25.52,
+            "queries": 10,
+            "sql_ms": 7.63,
+            "bytes": 41889,
+            "peak_mib": 34
+          },
+          {
+            "route": "/salud",
+            "median_ms": 38.31,
+            "queries": 11,
+            "sql_ms": 19.64,
+            "bytes": 46158,
+            "peak_mib": 34
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 82.09,
+            "queries": 21,
+            "sql_ms": 28.71,
+            "bytes": 126507,
+            "peak_mib": 36
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 68.32,
+            "queries": 17,
+            "sql_ms": 38.13,
+            "bytes": 53932,
+            "peak_mib": 36
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 124.37,
+            "queries": 12,
+            "sql_ms": 22.35,
+            "bytes": 268110,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 38.14,
+            "queries": 8,
+            "sql_ms": 14.49,
+            "bytes": 61030,
+            "peak_mib": 36
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 18.69,
+            "queries": 3,
+            "sql_ms": 2.4,
+            "bytes": 50188,
+            "peak_mib": 36
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 19.34,
+            "queries": 8,
+            "sql_ms": 8.12,
+            "bytes": 3140,
+            "peak_mib": 36
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 70.26,
+            "queries": 13,
+            "sql_ms": 19.21,
+            "bytes": 66642,
+            "peak_mib": 36
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 74.62,
+            "queries": 12,
+            "sql_ms": 14.14,
+            "bytes": 97399,
+            "peak_mib": 36
+          }
+        ]
+      },
+      "500": {
+        "version": "after",
+        "animals": 500,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 132.4,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 365.79,
+            "queries": 27,
+            "sql_ms": 155.84,
+            "bytes": 336228,
+            "peak_mib": 42
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 24,
+            "queries": 3,
+            "sql_ms": 4.14,
+            "bytes": 57006,
+            "peak_mib": 40
+          },
+          {
+            "route": "/animales",
+            "median_ms": 78.37,
+            "queries": 8,
+            "sql_ms": 25.47,
+            "bytes": 338246,
+            "peak_mib": 42
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 37.24,
+            "queries": 11,
+            "sql_ms": 10.7,
+            "bytes": 43060,
+            "peak_mib": 42
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 43.37,
+            "queries": 10,
+            "sql_ms": 12.9,
+            "bytes": 63025,
+            "peak_mib": 42
+          },
+          {
+            "route": "/salud",
+            "median_ms": 189.3,
+            "queries": 11,
+            "sql_ms": 166.71,
+            "bytes": 46158,
+            "peak_mib": 42
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 311.08,
+            "queries": 21,
+            "sql_ms": 173.63,
+            "bytes": 204392,
+            "peak_mib": 42
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 71.55,
+            "queries": 17,
+            "sql_ms": 31.28,
+            "bytes": 56450,
+            "peak_mib": 42
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 552.2,
+            "queries": 12,
+            "sql_ms": 71.43,
+            "bytes": 1201496,
+            "peak_mib": 50
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 62.74,
+            "queries": 8,
+            "sql_ms": 15.15,
+            "bytes": 103785,
+            "peak_mib": 42
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 21.39,
+            "queries": 3,
+            "sql_ms": 2.68,
+            "bytes": 50188,
+            "peak_mib": 42
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 48.26,
+            "queries": 7,
+            "sql_ms": 23.9,
+            "bytes": 5557,
+            "peak_mib": 44
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 218,
+            "queries": 13,
+            "sql_ms": 38,
+            "bytes": 214354,
+            "peak_mib": 44
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 328.21,
+            "queries": 12,
+            "sql_ms": 26.18,
+            "bytes": 370411,
+            "peak_mib": 46
+          }
+        ]
+      },
+      "2000": {
+        "version": "after",
+        "animals": 2000,
+        "php": "8.2.4",
+        "laravel": "v12.38.1",
+        "pdo_connect_ms": 212.89,
+        "samples": [
+          {
+            "route": "/dashboard",
+            "median_ms": 978.85,
+            "queries": 27,
+            "sql_ms": 230.83,
+            "bytes": 1200958,
+            "peak_mib": 70
+          },
+          {
+            "route": "/fincas",
+            "median_ms": 51.91,
+            "queries": 3,
+            "sql_ms": 16.55,
+            "bytes": 116503,
+            "peak_mib": 64
+          },
+          {
+            "route": "/animales",
+            "median_ms": 121.68,
+            "queries": 8,
+            "sql_ms": 90.88,
+            "bytes": 342158,
+            "peak_mib": 64
+          },
+          {
+            "route": "/animales/1",
+            "median_ms": 39.45,
+            "queries": 11,
+            "sql_ms": 13.21,
+            "bytes": 43060,
+            "peak_mib": 64
+          },
+          {
+            "route": "/potreros",
+            "median_ms": 51.19,
+            "queries": 10,
+            "sql_ms": 15.23,
+            "bytes": 95833,
+            "peak_mib": 64
+          },
+          {
+            "route": "/salud",
+            "median_ms": 129.29,
+            "queries": 11,
+            "sql_ms": 100.65,
+            "bytes": 46161,
+            "peak_mib": 64
+          },
+          {
+            "route": "/produccion",
+            "median_ms": 529.66,
+            "queries": 21,
+            "sql_ms": 171.85,
+            "bytes": 483378,
+            "peak_mib": 70
+          },
+          {
+            "route": "/finanzas",
+            "median_ms": 107.03,
+            "queries": 17,
+            "sql_ms": 55.04,
+            "bytes": 65917,
+            "peak_mib": 68
+          },
+          {
+            "route": "/alertas",
+            "median_ms": 2160.16,
+            "queries": 12,
+            "sql_ms": 93.06,
+            "bytes": 4705342,
+            "peak_mib": 92
+          },
+          {
+            "route": "/reportes",
+            "median_ms": 185.17,
+            "queries": 8,
+            "sql_ms": 36.14,
+            "bytes": 267132,
+            "peak_mib": 68
+          },
+          {
+            "route": "/perfil",
+            "median_ms": 21.44,
+            "queries": 3,
+            "sql_ms": 3.24,
+            "bytes": 50188,
+            "peak_mib": 68
+          },
+          {
+            "route": "/api/buscar?q=PERF-A-1&module=animales",
+            "median_ms": 66.09,
+            "queries": 7,
+            "sql_ms": 51.5,
+            "bytes": 7240,
+            "peak_mib": 68
+          },
+          {
+            "route": "/calendario",
+            "median_ms": 626.75,
+            "queries": 13,
+            "sql_ms": 64.23,
+            "bytes": 774870,
+            "peak_mib": 72
+          },
+          {
+            "route": "/reproduccion",
+            "median_ms": 1011.91,
+            "queries": 12,
+            "sql_ms": 70.97,
+            "bytes": 1400596,
+            "peak_mib": 78
+          }
+        ]
+      }
+    }
+  },
+  "browser": {
+    "before": {
+      "label": "before",
+      "viewport": 390,
+      "latency_ms": 150,
+      "cpu_rate": 4,
+      "online": [
+        {
+          "ttfb_ms": 2611.400000002235,
+          "http_ms": 2618.10000000149,
+          "dom_ms": 3249.900000002235,
+          "fcp_ms": 2960,
+          "heap_bytes": 47400000,
+          "encrypt": 2,
+          "decrypt": 3,
+          "crypto_ms": 114.69999999552965,
+          "crypto_bytes": 9780388,
+          "long_tasks_ms": 879,
+          "path": "/dashboard",
+          "useful_ms": 3368.19,
+          "requests": {
+            "/api/offline/v1/workspace/changes": 1,
+            "/dashboard": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/build/assets/app-Cs56O4SB.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "https://c.tile.openstreetmap.org/14/4823/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4824/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4823/7987.png": 1,
+            "https://b.tile.openstreetmap.org/14/4824/7987.png": 1,
+            "/api/alertas/recientes": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 2,
+            "/workspace-store.js": 1
+          }
+        },
+        {
+          "ttfb_ms": 1510.5,
+          "http_ms": 1514.800000000745,
+          "dom_ms": 2743.5,
+          "fcp_ms": 2044,
+          "heap_bytes": 47400000,
+          "encrypt": 2,
+          "decrypt": 3,
+          "crypto_ms": 78.40000000223517,
+          "crypto_bytes": 9847717,
+          "long_tasks_ms": 1236,
+          "path": "/animales",
+          "useful_ms": 3515.65,
+          "requests": {
+            "/offline/asset-manifest": 2,
+            "/animales": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-Cs56O4SB.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/offline-store.js": 1,
+            "/api/alertas/recientes": 1,
+            "/offline/session": 2,
+            "/workspace-store.js": 1
+          }
+        },
+        {
+          "ttfb_ms": 823.3000000007451,
+          "http_ms": 827.7000000029802,
+          "dom_ms": 1259.300000000745,
+          "fcp_ms": 1268,
+          "heap_bytes": 47400000,
+          "encrypt": 3,
+          "decrypt": 4,
+          "crypto_ms": 150.09999999776483,
+          "crypto_bytes": 13896216,
+          "long_tasks_ms": 1016,
+          "path": "/animales/1",
+          "useful_ms": 1476.04,
+          "requests": {
+            "/animales/1": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-Cs56O4SB.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/offline-store.js": 1,
+            "/api/alertas/recientes": 1,
+            "/offline/session": 2,
+            "/workspace-store.js": 1
+          }
+        },
+        {
+          "ttfb_ms": 2775.800000000745,
+          "http_ms": 2780.39999999851,
+          "dom_ms": 3476.699999999255,
+          "fcp_ms": 2944,
+          "heap_bytes": 47400000,
+          "encrypt": 1,
+          "decrypt": 2,
+          "crypto_ms": 61.899999998509884,
+          "crypto_bytes": 6077843,
+          "long_tasks_ms": 515,
+          "path": "/produccion",
+          "useful_ms": 3575.84,
+          "requests": {
+            "/offline/asset-manifest": 1,
+            "/offline/session": 3,
+            "/produccion": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-Cs56O4SB.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/api/alertas/recientes": 1,
+            "/offline-store.js": 1,
+            "/workspace-store.js": 1
+          }
+        },
+        {
+          "ttfb_ms": 894.8999999985099,
+          "http_ms": 899.5999999977648,
+          "dom_ms": 1388,
+          "fcp_ms": 1156,
+          "heap_bytes": 47400000,
+          "encrypt": 0,
+          "decrypt": 0,
+          "crypto_ms": 0,
+          "crypto_bytes": 0,
+          "long_tasks_ms": 0,
+          "path": "/perfil",
+          "useful_ms": 1511.35,
+          "requests": {
+            "/perfil": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-Cs56O4SB.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/offline/session": 2,
+            "/api/alertas/recientes": 1,
+            "/offline-store.js": 1,
+            "/perfil/notificaciones/estado": 1
+          }
+        },
+        {
+          "ttfb_ms": 1891.699999999255,
+          "http_ms": 1897.300000000745,
+          "dom_ms": 2608,
+          "fcp_ms": 2252,
+          "heap_bytes": 47400000,
+          "encrypt": 2,
+          "decrypt": 3,
+          "crypto_ms": 128.29999999701977,
+          "crypto_bytes": 10448743,
+          "long_tasks_ms": 1278,
+          "path": "/dashboard",
+          "useful_ms": 2698.22,
+          "requests": {
+            "/offline/session": 3,
+            "/dashboard": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-Cs56O4SB.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "https://c.tile.openstreetmap.org/14/4823/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4824/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4823/7987.png": 1,
+            "https://b.tile.openstreetmap.org/14/4824/7987.png": 1,
+            "/offline-store.js": 1,
+            "/api/alertas/recientes": 1,
+            "/workspace-store.js": 1
+          }
+        }
+      ],
+      "offline": [
+        {
+          "path": "/animales",
+          "ready_ms": 2297.41
+        },
+        {
+          "path": "/animales/1",
+          "ready_ms": 1141.8
+        },
+        {
+          "path": "/dashboard",
+          "ready_ms": 1708.73
+        }
+      ]
+    },
+    "after": {
+      "label": "after",
+      "viewport": 390,
+      "latency_ms": 150,
+      "cpu_rate": 4,
+      "online": [
+        {
+          "ttfb_ms": 1216,
+          "http_ms": 1221.6000000014901,
+          "dom_ms": 1537.8999999985099,
+          "fcp_ms": 1536,
+          "heap_bytes": 24500000,
+          "encrypt": 1,
+          "decrypt": 1,
+          "crypto_ms": 38.600000001490116,
+          "crypto_bytes": 3912732,
+          "long_tasks_ms": 468,
+          "path": "/dashboard",
+          "useful_ms": 1976.6,
+          "requests": {
+            "/dashboard": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-CDZMIonl.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "/offline-store.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "https://c.tile.openstreetmap.org/14/4823/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4824/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4823/7987.png": 1,
+            "https://b.tile.openstreetmap.org/14/4824/7987.png": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/offline/asset-manifest": 1,
+            "/api/offline/v1/workspace/changes": 1
+          }
+        },
+        {
+          "ttfb_ms": 3286.5,
+          "http_ms": 3290.5,
+          "dom_ms": 3651.300000000745,
+          "fcp_ms": 3500,
+          "heap_bytes": 24500000,
+          "encrypt": 2,
+          "decrypt": 1,
+          "crypto_ms": 49.69999999925494,
+          "crypto_bytes": 5919166,
+          "long_tasks_ms": 311,
+          "path": "/animales",
+          "useful_ms": 3875.73,
+          "requests": {
+            "/animales": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-CDZMIonl.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          }
+        },
+        {
+          "ttfb_ms": 982.4000000022352,
+          "http_ms": 986.8000000007451,
+          "dom_ms": 1107.4000000022352,
+          "fcp_ms": 1304,
+          "heap_bytes": 24500000,
+          "encrypt": 2,
+          "decrypt": 1,
+          "crypto_ms": 39.70000000298023,
+          "crypto_bytes": 5998046,
+          "long_tasks_ms": 515,
+          "path": "/animales/1",
+          "useful_ms": 1473.15,
+          "requests": {
+            "/animales/1": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/build/assets/app-CDZMIonl.js": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/animales/1/edit": 1,
+            "/api/offline/v1/workspace/changes": 2
+          }
+        },
+        {
+          "ttfb_ms": 823.6000000014901,
+          "http_ms": 827.8000000007451,
+          "dom_ms": 1664.199999999255,
+          "fcp_ms": 1240,
+          "heap_bytes": 24500000,
+          "encrypt": 2,
+          "decrypt": 1,
+          "crypto_ms": 89.40000000223517,
+          "crypto_bytes": 6250561,
+          "long_tasks_ms": 894,
+          "path": "/produccion",
+          "useful_ms": 1810.06,
+          "requests": {
+            "/produccion": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-CDZMIonl.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          }
+        },
+        {
+          "ttfb_ms": 772.1999999992549,
+          "http_ms": 777.3999999985099,
+          "dom_ms": 1035.699999999255,
+          "fcp_ms": 1024,
+          "heap_bytes": 24500000,
+          "encrypt": 3,
+          "decrypt": 1,
+          "crypto_ms": 143.60000000149012,
+          "crypto_bytes": 8487759,
+          "long_tasks_ms": 1168,
+          "path": "/perfil",
+          "useful_ms": 1416.12,
+          "requests": {
+            "/perfil": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-CDZMIonl.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/offline-store.js": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          }
+        },
+        {
+          "ttfb_ms": 1040.9000000022352,
+          "http_ms": 1045.4000000022352,
+          "dom_ms": 1664.800000000745,
+          "fcp_ms": 1356,
+          "heap_bytes": 24500000,
+          "encrypt": 1,
+          "decrypt": 1,
+          "crypto_ms": 42.79999999701977,
+          "crypto_bytes": 4248312,
+          "long_tasks_ms": 543,
+          "path": "/dashboard",
+          "useful_ms": 1895.7,
+          "requests": {
+            "/dashboard": 1,
+            "/build/assets/app-BSLs1ZpE.css": 1,
+            "/vendor/fontawesome/css/all.min.css": 1,
+            "/vendor/inter/inter.css": 1,
+            "/images/logored.png": 1,
+            "/images/logoblackred.png": 1,
+            "/build/assets/app-CDZMIonl.js": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuFuYMZg.ttf": 1,
+            "/vendor/fontawesome/webfonts/fa-solid-900.woff2": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuGKYMZg.ttf": 1,
+            "/vendor/inter/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuDyYMZg.ttf": 1,
+            "/vendor/leaflet/leaflet.css": 1,
+            "/offline-store.js": 1,
+            "/vendor/chart/chart.js": 1,
+            "/vendor/leaflet/leaflet.js": 1,
+            "https://c.tile.openstreetmap.org/14/4823/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4824/7986.png": 1,
+            "https://a.tile.openstreetmap.org/14/4823/7987.png": 1,
+            "https://b.tile.openstreetmap.org/14/4824/7987.png": 1,
+            "/offline/session": 1,
+            "/workspace-store.js": 1,
+            "/api/offline/v1/workspace/changes": 1
+          }
+        }
+      ],
+      "offline": [
+        {
+          "path": "/animales",
+          "ready_ms": 1193.02
+        },
+        {
+          "path": "/animales/1",
+          "ready_ms": 929.88
+        },
+        {
+          "path": "/dashboard",
+          "ready_ms": 961.86
+        }
+      ]
+    }
+  },
+  "incremental": {
+    "before": {
+      "median_ms": 2776.09,
+      "queries": 38,
+      "bytes": 295231,
+      "peak_mib": 58
+    },
+    "after": {
+      "median_ms": 389.15,
+      "queries": 18,
+      "bytes": 295414,
+      "peak_mib": 58
+    },
+    "animals": 2000
+  },
+  "upgrade": {
+    "queue_before": 1,
+    "verified": true,
+    "photo_preserved": true,
+    "preferences_preserved": true,
+    "queue_after": 0
+  },
+  "assets": {
+    "public/build/assets/app-BSLs1ZpE.css": 127601,
+    "public/build/assets/app-CDZMIonl.js": 228147
+  }
+}

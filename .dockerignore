@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+auth.json
+*.pem
+*.key
+backups
 node_modules
 vendor
 public/build
