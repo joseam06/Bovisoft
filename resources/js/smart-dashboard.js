@@ -1,6 +1,7 @@
 import {dashboardFilters,dashboardInsights,dashboardWidgets,dashboardPresets} from './dashboard-insights.js';
 import {format as money,cents,decimal} from './sync/money.js';
 import {renderDashboardMap,clearDashboardMap} from './dashboard-map.js';
+import {visualLibrary} from './visual-libraries.js';
 const contexts=new Map(),drafts=new WeakSet();
 const text=(tag,value,cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
 const known=(summary,...modules)=>modules.every(m=>summary.availability?.[m]);
@@ -23,6 +24,7 @@ function paintChart(main,name,summary){
 }
 function charts(main,context){
     const figures=[...main.querySelectorAll('[data-smart-chart]')];
+    if(!window.Chart){if(!context.chartLoading){context.chartLoading=true;visualLibrary('chart').then(()=>{if(contexts.get(main)===context&&context.root.isConnected&&String(document.body.dataset.boviAccount)===context.accountId)charts(main,context);}).catch(()=>{context.chartLoading=false;});}return;}
     if(!context.observer&&'IntersectionObserver'in window)context.observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.dataset.smartVisible='true';paintChart(main,entry.target.dataset.smartChart,context.summary);}},{rootMargin:'160px'});
     for(const figure of figures){if(figure.dataset.smartVisible==='true'||!context.observer)paintChart(main,figure.dataset.smartChart,context.summary);else context.observer.observe(figure);}
 }

@@ -87,6 +87,15 @@ self.addEventListener('fetch', event => {
         // creates its outgoing request. Preserve the originating document.
         const sourceClient = request.referrer === 'about:client' && event.clientId ? await self.clients.get(event.clientId) : null;
         const network = options => fetch(request, { ...options, referrer: sourceClient?.url || request.referrer });
+        // Public, immutable libraries/builds do not need to open the account
+        // database. Only assets in a previously completed shell are eligible.
+        if(request.method==='GET'&&request.mode!=='navigate'&&/^\/(build|vendor)\//.test(url.pathname)){
+            const manifest=await index();
+            for(const entry of manifest?[manifest,...Object.values(manifest.versions||{})]:[]){
+                if(!entry.urls.includes(url.pathname))continue;
+                const cached=await(await caches.open(entry.cacheName)).match(url.pathname);if(cached)return cached;
+            }
+        }
         const before = await store.security();
         if (url.pathname === '/logout' && request.method === 'POST') {
             const state = await store.transition(null, null, true);

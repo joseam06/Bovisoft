@@ -1,7 +1,10 @@
 import {localDate,addDays} from './module-views.js';
 import {localCalendarEvents} from '../calendar-records.js';
+const memo=new WeakMap();
 export function alerts(model,catalog,today=localDate(),planningEvents=null){
     if(!catalog?.rules)return [];
+    const previous=!planningEvents&&memo.get(model);
+    if(previous&&previous.catalog===catalog&&previous.today===today)return previous.rows;
     const found=new Map(),dateLabel=d=>d.split('-').reverse().join('/');
     for(const r of Object.values(model.salud||{})){
         if(r.deleted||r.estado==='cancelado')continue;
@@ -26,7 +29,8 @@ export function alerts(model,catalog,today=localDate(),planningEvents=null){
         if(!event.key.startsWith('actividades:')&&!event.key.startsWith('reproduccion:')||!['pendiente','vencida'].includes(event.estado))continue;
         const row={id:'plan-'+event.key,tipo:event.categoria,nivel:event.fecha<today?'urgente':'info',titulo:event.titulo,descripcion:event.fecha+' · '+(event.hora||'Todo el día'),animal:'Actividad ganadera',finca:'Consulta el registro de origen',fecha:dateLabel(event.fecha),salud_id:null,url:event.url,categoria:null,icono:event.categoria==='reproduccion'?'fa-dna':'fa-calendar-days',color:'red'};found.set(row.id,row);
     }
-    const rank={critico:0,urgente:1,advertencia:2,info:3};return [...found.values()].sort((a,b)=>rank[a.nivel]-rank[b.nivel]||a.id.localeCompare(b.id));
+    const rank={critico:0,urgente:1,advertencia:2,info:3},rows=[...found.values()].sort((a,b)=>rank[a.nivel]-rank[b.nivel]||a.id.localeCompare(b.id));
+    if(!planningEvents)memo.set(model,{catalog,today,rows});return rows;
 }
 export function hydrateAlerts(main,rows){
     for(const node of main.querySelectorAll('[data-alert-stat]'))node.textContent=node.dataset.alertStat==='total'?rows.length:rows.filter(r=>r.nivel===node.dataset.alertStat).length;

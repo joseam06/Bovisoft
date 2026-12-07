@@ -1,7 +1,7 @@
 const storeUrl = '/offline-store.js';
 export const storeReady = import(/* @vite-ignore */ storeUrl).then(() => window.BoviOfflineStore);
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('bovisoft-offline-security-v1') : null;
-let workerReady;
+let workerReady,identityInFlight;
 const authPaths = new Set(['/login','/register','/forgot-password','/reset-password','/two-factor-challenge','/user/confirm-password']);
 const preparingForms = new WeakSet(), preparedForms = new WeakSet();
 function isAuthForm(form) {
@@ -144,8 +144,12 @@ async function fetchIdentity(signal) {
     return session;
 }
 
-export function identity(signal) {
-    return navigator.locks ? navigator.locks.request('bovisoft-offline-session', signal ? { signal } : {}, () => fetchIdentity(signal)) : fetchIdentity(signal);
+export function identity(signal,fresh=false) {
+    const request=()=>navigator.locks ? navigator.locks.request('bovisoft-offline-session', signal ? { signal } : {}, () => fetchIdentity(signal)) : fetchIdentity(signal);
+    // Read-only bootstrap callers may share their concurrent probe. Writes,
+    // login and logout always perform their own serialized verification.
+    if(signal||fresh)return request();
+    return identityInFlight ||= request().finally(()=>{identityInFlight=null;});
 }
 
 export async function logout() {
@@ -155,7 +159,7 @@ export async function logout() {
         try {
             // Reconcile using the current server session and the same cross-tab
             // coordinator as deferred offline logout, not the page's old token.
-            await identity(); location.assign('/'); return;
+            await identity(undefined,true); location.assign('/'); return;
         } catch { /* The persistent local lock remains in force. */ }
     }
     location.assign(lockedUrl);
@@ -174,7 +178,7 @@ document.addEventListener('submit', event => {
             // A login GET may race with logout in another tab. Reconcile first,
             // then renew only CSRF in memory before the single native POST.
             // Passwords are never read, copied, fetched or persisted here.
-            const session=await identity();
+            const session=await identity(undefined,true);
             if(typeof session.csrf_token!=='string'||!session.csrf_token)throw new Error('No se pudo verificar la sesión de acceso.');
             setAuthCsrf(form,session.csrf_token);
             form.querySelector('[data-auth-session-error]')?.remove();

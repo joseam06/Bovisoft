@@ -2,7 +2,7 @@
 import os,json
 from playwright.sync_api import sync_playwright,expect
 import automatic
-BASE='http://127.0.0.1:8099';automatic.BASE=BASE
+BASE=os.environ.get('BOVISOFT_TEST_URL','http://127.0.0.1:8099');automatic.BASE=BASE
 with sync_playwright() as p:
     mobile=os.environ.get('BOVISOFT_BOUNDARY_MOBILE')=='1'
     browser=p.chromium.launch(headless=True);ctx=browser.new_context(service_workers='allow',viewport={'width':390 if mobile else 1440,'height':844});ctx.route('https://**/*',lambda r:r.abort());page=ctx.new_page();events=[]
