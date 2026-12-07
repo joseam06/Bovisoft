@@ -25,12 +25,17 @@ class AuthenticationNavigation
             return false;
         }
         try {
-            $route = Route::getRoutes()->match(Request::create($url, 'GET'));
+            $probe=Request::create($url,'GET');
+            // RouteCollection::match() binds parameters on the shared Route
+            // instance. Here SubstituteBindings already ran for the real
+            // request: a navigation check must not replace its model by an ID.
+            [$fallbacks,$routes]=collect(Route::getRoutes()->getRoutes())->partition(fn($route)=>$route->isFallback);
+            $route=$routes->merge($fallbacks)->first(fn($candidate)=>$candidate->matches($probe));
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             return false;
         }
 
-        return in_array('web', $route->gatherMiddleware(), true);
+        return $route && in_array('web', $route->gatherMiddleware(), true);
     }
 
     public function handle(Request $request, Closure $next)

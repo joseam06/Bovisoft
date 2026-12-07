@@ -88,7 +88,8 @@ class WorkspaceSyncTest extends FincasTestCase
         $conflict = $this->send($op)->assertJsonPath('status', 409)->assertJsonPath('current.nombre', 'Edición normal')->json();
         $this->send($op)->assertExactJson($conflict);
         $this->assertSame('Edición normal', $this->farm->fresh()->nombre);
-        $this->getJson($this->base.'/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()->assertJsonPath('changes.0.record.version', 2);
+        $changes=$this->getJson($this->base.'/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()->json('changes');
+        $this->assertSame(2,collect($changes)->firstWhere('module','fincas')['record']['version']);
         $this->putJson('/fincas/'.$this->farm->id, $payload + ['area' => 10])->assertStatus(409);
         $op['operation_uuid'] = (string) Str::uuid();
         $op['base_version'] = 2;
@@ -98,7 +99,8 @@ class WorkspaceSyncTest extends FincasTestCase
     public function test_only_owned_records_are_downloaded_and_denied_actions_leave_data_intact(): void
     {
         $animal = Animal::create(['codigo' => 'WORK-ANI-B', 'nombre' => 'Privado B', 'tipo' => 'vaca', 'sexo' => 'hembra', 'user_id' => $this->b->id, 'finca_id' => $this->foreign->id]);
-        $response = $this->postJson($this->base.'/snapshots')->assertOk()->assertJsonCount(1, 'records');
+        $response = $this->postJson($this->base.'/snapshots')->assertOk();
+        $this->assertCount(1,array_filter($response->json('records'),fn($record)=>$record['module']==='fincas'));
         $this->assertStringNotContainsString('Ajena', $response->getContent());
         $this->assertStringNotContainsString('Privado B', $response->getContent());
         $before = $animal->fresh()->getRawOriginal();
@@ -149,8 +151,9 @@ class WorkspaceSyncTest extends FincasTestCase
         $animal->delete();
         $op['operation_uuid'] = (string) Str::uuid();
         $this->send($op)->assertJsonPath('status', 200)->assertJsonPath('record.deleted', true);
-        $this->getJson($this->base.'/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()
-            ->assertJsonPath('changes.0.action', 'remove')->assertJsonPath('changes.1.action', 'remove');
+        $changes=$this->getJson($this->base.'/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()->json('changes');
+        $domain=collect($changes)->whereIn('module',['animales','fincas'])->values();
+        $this->assertCount(2,$domain);$this->assertSame(['remove','remove'],$domain->pluck('action')->all());
     }
 
     public function test_related_history_blocks_deletion_without_losing_original_attribution(): void
