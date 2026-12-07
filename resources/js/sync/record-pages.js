@@ -14,11 +14,11 @@ export function recordPages(body,records,buildRow,{size=50,label='registros',aft
         status.textContent=filtered.length?`${start+1}–${Math.min(start+size,filtered.length)} de ${filtered.length} ${label}`:`0 ${label}`;
         previous.disabled=page===0;next.disabled=start+size>=filtered.length;nav.hidden=all||filtered.length<=size;
     }
-    if(printAll)printables.set(body,paint);
+    if(printAll)printables.set(body,{paint,account:String(document.body.dataset.boviAccount)});
     previous.addEventListener('click',()=>{if(page){page--;paint();}});next.addEventListener('click',()=>{if((page+1)*size<filtered.length){page++;paint();}});
     paint();return rows=>{filtered=rows;page=0;paint();};
 }
 if(typeof window!=='undefined'){
-    for(const [event,all]of [['beforeprint',true],['afterprint',false]])window.addEventListener(event,()=>{for(const [body,paint]of printables)if(body.isConnected)paint(all);else printables.delete(body);});
-    window.addEventListener('bovi:security',()=>printables.clear());
+    for(const [event,all]of [['beforeprint',true],['afterprint',false]])window.addEventListener(event,()=>{for(const [body,entry]of printables)if(body.isConnected&&String(document.body.dataset.boviAccount)===entry.account)entry.paint(all);else printables.delete(body);});
+    window.addEventListener('bovi:security',event=>{for(const [body,entry]of printables)if(event.detail?.pendingLogout||String(event.detail?.accountId)!==entry.account)printables.delete(body);});
 }

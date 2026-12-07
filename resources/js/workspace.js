@@ -1,3 +1,4 @@
+import {sameDownloadState} from './sync/idle-delta.js';
 import {storeReady as identityStoreReady, ensureWorker, workerCall, identity} from './offline-guard';
 import {createAutomaticVault, seal, readVault} from './workspace-crypto';
 import {acknowledge, applyDelta as applyRemoteChanges, nextOperation, missingParents, prepareOperation, sameActor, syncError, retryAfterMs, backoffMs} from './sync/protocol';
@@ -115,7 +116,7 @@ function startWorkspace() {
     function applyProfile(profile) {
         document.querySelectorAll('[data-account-field]').forEach(node=>node.textContent=profile?.[node.dataset.accountField]||'');
         document.querySelectorAll('[data-account-avatar]').forEach(node=>{
-            if(profile?.photoData){const img=document.createElement('img');img.src=profile.photoData;img.alt='Foto';img.className='w-full h-full object-cover';node.replaceChildren(img);}
+            if(profile?.photoData){if(node.querySelector('img')?.getAttribute('src')===profile.photoData)return;const img=document.createElement('img');img.src=profile.photoData;img.alt='Foto';img.className='w-full h-full object-cover';node.replaceChildren(img);}
             else if(!profile || shell)node.innerHTML='<i class="fa-solid fa-user text-white text-lg"></i>';
         });
     }
@@ -271,7 +272,7 @@ function startWorkspace() {
         if(live){
             const originals=element.querySelectorAll('canvas');
             clone.querySelectorAll('canvas').forEach((canvas,i)=>{
-                if(['distribucionChart','produccionChart','chartProduccion'].includes(canvas.id)||canvas.closest('[data-smart-chart]'))return;
+                if(['distribucionChart','produccionChart','chartProduccion','flujoCajaChart'].includes(canvas.id)||canvas.closest('[data-smart-chart]'))return;
                 try{const img=document.createElement('img');img.src=originals[i].toDataURL();img.alt='Gráfica guardada';img.className=canvas.className;canvas.replaceWith(img);}catch{canvas.remove();}
             });
         }
@@ -279,6 +280,11 @@ function startWorkspace() {
         // Collection data comes from the complete catalog. Keep only the native
         // row pattern, avoiding thousands of duplicated rows in encrypted HTML.
         if(new URL(path,location.origin).pathname==='/animales')clone.querySelectorAll('#tabla-animales tbody tr').forEach((row,index)=>{if(index)row.remove();});
+        // Native collection templates are reconstructed from the full catalog;
+        // do not encrypt duplicate rows, pagination controls or generated cards.
+        clone.querySelectorAll('[data-alert-list]').forEach(list=>list.querySelectorAll('[data-alert-row]').forEach((row,i)=>{if(i)row.remove();}));
+        clone.querySelectorAll('[data-reproduction-rows],[data-reproduction-animals]').forEach(list=>list.replaceChildren());
+        clone.querySelectorAll('[data-record-pagination],[data-alert-server-pagination],[data-server-pagination]').forEach(node=>node.remove());
         clone.querySelectorAll('*').forEach(node=>{
             for(const attribute of [...node.attributes])if(attribute.name.startsWith('on'))node.removeAttribute(attribute.name);
             if(node.tagName==='IMG'&&node.src&&!node.src.startsWith('data:')&&new URL(node.src,location.href).origin!==location.origin)node.remove();
@@ -1024,8 +1030,12 @@ function startWorkspace() {
                     const revision=vault.revision,cursor=data.cursor;
                     delta=await leader.request(signal=>api('/changes?cursor='+encodeURIComponent(cursor),null,false,signal));
                     await assertActor(run);
-                    const applied=await change(working=>{applyDelta(working,delta,run.accountId);if(!delta.has_more)working.lastSync=Date.now()+vault.serverOffset;return true;},revision);
-                    if(!applied){delta={has_more:true};continue;}
+                    let idle=false;
+                    const applied=await change(working=>{
+                        if(sameDownloadState(working,delta,run.accountId,profileMetadata(delta))&&working.lastSync&&Date.now()+vault.serverOffset-working.lastSync<60000){idle=true;return unchanged;}
+                        applyDelta(working,delta,run.accountId);if(!delta.has_more)working.lastSync=Date.now()+vault.serverOffset;return true;
+                    },revision);
+                    if(!applied&&!idle){delta={has_more:true};continue;}
                     if(profileMetadata(delta))profileCheckedAt=Date.now();
                     if(interactiveWrites.size)continue;
                     if(delta.changes.length && /^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname)){
