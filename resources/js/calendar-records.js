@@ -15,6 +15,7 @@ export function occurrenceDates(row,from,to) {
 }
 
 export function localCalendarEvents(model,range,params=new URLSearchParams(location.search)) {
+    const zones=new Map(),now=new Date();
     const events=[],today=localDate(),rows=module=>Object.values(model[module]||{}).filter(r=>!r.deleted);
     function push(module,row,date,title,category,state='pendiente',field='') {
         const farm=model.fincas?.[row.finca_uuid];if(!farm||farm.deleted||date<range.desde||date>range.hasta)return;
@@ -22,8 +23,8 @@ export function localCalendarEvents(model,range,params=new URLSearchParams(locat
         for(const [name,parent]of [['finca',farm],['animal',animal],['potrero',paddock]]){const chosen=params.get(name+'_id');if(chosen&&String(parent?.id)!==chosen&&parent?.record_uuid!==chosen)return;}
         if(state==='pendiente'){
             const zone=module==='actividades'?row.zona_horaria:null;
-            const localToday=zone?new Intl.DateTimeFormat('en-CA',{timeZone:zone}).format(new Date()):today;
-            const time=zone?new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()):'';
+            if(zone&&!zones.has(zone))zones.set(zone,{today:new Intl.DateTimeFormat('en-CA',{timeZone:zone}).format(now),time:new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now)});
+            const localToday=zone?zones.get(zone).today:today,time=zone?zones.get(zone).time:'';
             if(date<localToday||date===localToday&&zone&&time>(row.hora||'23:59'))state='vencida';
         }
         if(params.get('categoria')&&category!==params.get('categoria')||params.get('estado')&&state!==params.get('estado'))return;
@@ -34,7 +35,8 @@ export function localCalendarEvents(model,range,params=new URLSearchParams(locat
     for(const a of rows('actividades'))for(const date of occurrenceDates(a,range.desde,range.hasta))push('actividades',a,date,a.titulo,a.categoria,a.estado==='cancelada'?'cancelada':a.excepciones?.[date]||a.estado);
     const reproductive=rows('reproduccion').sort((a,b)=>a.fecha.localeCompare(b.fecha)||(a.id??Number.MAX_SAFE_INTEGER)-(b.id??Number.MAX_SAFE_INTEGER));
     for(const row of reproductive){push('reproduccion',row,row.fecha,reproductionTypes[row.tipo],'reproduccion','completada');if(row.fecha_control)push('reproduccion',row,row.fecha_control,'Control reproductivo programado','reproduccion','pendiente','control');}
-    for(const animal of new Set(reproductive.map(r=>r.animal_uuid))){const events=reproductive.filter(e=>e.animal_uuid===animal),state=reproductiveState(events),row=events.at(-1);for(const [field,title]of [['parto_estimado','Parto estimado'],['diagnostico_estimado','Diagnóstico de gestación sugerido']])if(state[field]&&(field!=='diagnostico_estimado'||!events.some(e=>e.fecha_control===state[field])))push('reproduccion',row,state[field],title+' (estimación)','reproduccion','pendiente',field);}
+    const histories=new Map();for(const event of reproductive){if(!histories.has(event.animal_uuid))histories.set(event.animal_uuid,[]);histories.get(event.animal_uuid).push(event);}
+    for(const events of histories.values()){const state=reproductiveState(events),row=events.at(-1);for(const [field,title]of [['parto_estimado','Parto estimado'],['diagnostico_estimado','Diagnóstico de gestación sugerido']])if(state[field]&&(field!=='diagnostico_estimado'||!events.some(e=>e.fecha_control===state[field])))push('reproduccion',row,state[field],title+' (estimación)','reproduccion','pendiente',field);}
     for(const row of rows('salud').filter(r=>r.estado!=='cancelado'))for(const [field,title]of [['fecha_aplicacion','Registro sanitario'],['proxima_aplicacion','Próxima aplicación'],['fin_carencia','Fin de carencia']])if(row[field])push('salud',row,row[field],title+': '+(row.nombre_producto||row.tipo),'sanidad',field==='fecha_aplicacion'||field==='fin_carencia'&&row[field]<today?'completada':'pendiente',field);
     for(const row of rows('potreros'))if(row.estado==='activo'&&row.fecha_ultima_rotacion&&row.dias_descanso)push('potreros',row,addDays(row.fecha_ultima_rotacion,row.dias_descanso),'Rotación: '+row.nombre,'rotacion','pendiente','rotacion');
     for(const row of rows('produccion'))push('produccion',row,row.fecha,'Producción: '+row.litros+' L','produccion','completada');

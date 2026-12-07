@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 final class DashboardInsights {
     public function forUser(User $user,array $filters):array{
-        $all=collect();$model=[];$complete=[];
+        $raw=[];$model=[];$complete=[];
         foreach(WorkspaceModules::MODELS as $module=>$class){
             if($module==='perfil')continue;if(!Schema::hasTable((new $class)->getTable()))continue;
             if($module==='actividades'){$model[$module]=[];$complete[]=$module;continue;} // CalendarEvents supplies these once below.
@@ -29,9 +29,18 @@ final class DashboardInsights {
                 'actividades'=>['finca_id','animal_id','potrero_id','codigo','titulo','categoria','fecha','hora','zona_horaria','estado','repeticion','hasta','recordatorio_minutos','excepciones'],
                 default=>null};
             if($fields){if($module==='animales'&&!Schema::hasColumn('animales','madre_id'))$fields=array_diff($fields,['madre_id','padre_id']);$q->select(array_merge($common,$fields));}
-            $all=$all->concat($q->get());$model[$module]=[];$complete[]=$module;
+            $raw[$module]=$q->toBase()->get();$model[$module]=[];$complete[]=$module;
         }
-        $serialized=WorkspaceJournal::serializeMany($all);foreach($all->values() as $i=>$row)$model[WorkspaceModules::name($row)][$row->client_uuid]=$serialized[$i];
+        // Analytics is a small projection, not the full synchronization contract.
+        $refs=[];foreach(['fincas','animales','potreros'] as $module)$refs[$module]=($raw[$module]??collect())->pluck('client_uuid','id')->all();
+        foreach($raw as $module=>$rows)foreach($rows as $row){
+            $value=(array)$row;$value['record_uuid']=$row->client_uuid;$value['deleted']=false;
+            if(isset($value['created_at']))$value['created_at']=str_replace(' ','T',$value['created_at']);
+            if($module==='fincas')$value['activa']=filter_var($row->activa,FILTER_VALIDATE_BOOLEAN);
+            if($module==='reproduccion')$value['crias']=json_decode($row->crias??'[]',true)??[];
+            foreach(['finca'=>'fincas','animal'=>'animales','potrero'=>'potreros'] as $field=>$parent)if(property_exists($row,$field.'_id'))$value[$field.'_uuid']=$refs[$parent][$row->{$field.'_id'}]??null;
+            $model[$module][$row->client_uuid]=$value;
+        }
         $events=Schema::hasTable('actividades')?app(CalendarEvents::class)->forUser($user,Day::parse($filters['today'])->subDays(30)->toDateString(),Day::parse($filters['today'])->addDays(14)->toDateString(),['_planning_only'=>true]+($filters['finca_id']?['finca_id'=>$filters['finca_id']]:[])):[];
         return ['summary'=>$this->summarize($model,$filters,$events),'fincas'=>array_values($model['fincas']??[]),'complete_modules'=>$complete];
     }
@@ -51,7 +60,8 @@ final class DashboardInsights {
         $counts['alertas']=count($alerts);$counts['carencia']=count(array_filter($health,fn($r)=>!empty($r['fin_carencia'])&&$r['fin_carencia']>=$today));$counts['proximas']=count(array_filter($health,fn($r)=>!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next));
         $sanitary=['en_tratamiento'=>count(array_unique(array_column(array_filter($health,fn($r)=>$r['estado']==='en_tratamiento'),'animal_uuid'))),'vacunaciones'=>count(array_filter($health,fn($r)=>$r['tipo']==='vacunacion'&&!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next)),
             'pendientes'=>count(array_filter($health,fn($r)=>$r['tipo']==='tratamiento'&&$r['estado']==='pendiente')),'carencia'=>$counts['carencia'],'controles'=>count(array_filter($health,fn($r)=>in_array($r['tipo'],['control','revision','diagnostico'])&&!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next))];
-        $reproductive=[];foreach($animals as $animal)if($animal['sexo']==='hembra'&&in_array($animal['tipo'],['vaca','novilla'])){$history=array_values(array_filter($model['reproduccion']??[],fn($e)=>!$e['deleted']&&$e['animal_uuid']===$animal['record_uuid']));usort($history,fn($a,$b)=>[$a['fecha'],$a['id']]<=>[$b['fecha'],$b['id']]);$reproductive[]=ReproductionCycle::summarize($history,$today);}
+        $histories=[];foreach($model['reproduccion']??[] as $event)if(!$event['deleted'])$histories[$event['animal_uuid']][]=$event;
+        $reproductive=[];foreach($animals as $animal)if($animal['sexo']==='hembra'&&in_array($animal['tipo'],['vaca','novilla'])){$history=$histories[$animal['record_uuid']]??[];usort($history,fn($a,$b)=>[$a['fecha'],$a['id']]<=>[$b['fecha'],$b['id']]);$reproductive[]=ReproductionCycle::summarize($history,$today);}
         $gestating=count(array_filter($reproductive,fn($r)=>in_array($r['estado'],['gestante','proxima_parto'])));$known=count(array_filter($reproductive,fn($r)=>$r['estado']!=='sin_historial'));
         $rep=['elegibles'=>count($reproductive),'gestantes'=>$gestating,'vacias'=>count(array_filter($reproductive,fn($r)=>$r['estado']==='vacia')),'diagnosticos'=>count(array_filter($reproductive,fn($r)=>$r['estado']==='pendiente_diagnostico')),'proximos_partos'=>count(array_filter($reproductive,fn($r)=>$r['estado']==='proxima_parto')),'sin_historial'=>count($reproductive)-$known,'tasa'=>$known?round($gestating/$known*100,1):null,
             'partos'=>count(array_filter($rows('reproduccion'),fn($r)=>$r['tipo']==='parto'&&$current($r))),

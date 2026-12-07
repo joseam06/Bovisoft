@@ -24,8 +24,8 @@ export function reproductiveState(events,today=localDate(),strict=false){
     return {estado:state,servicio:service,parto_estimado:due,diagnostico_estimado:diagnosis,dias_gestacion:service?days(service,today):null,ultimo_parto:lastBirth,partos:births.length,abortos:abortions,intervalo_partos:intervals.length?intervals.reduce((a,b)=>a+b,0)/intervals.length:null,dias_abiertos:lastBirth?days(lastBirth,service||today):null};
 }
 export function reproductiveAnimals(model,today=localDate()){
-    const history=Object.values(model.reproduccion||{}).filter(e=>!e.deleted);
-    return Object.values(model.animales||{}).filter(a=>!a.deleted&&a.sexo==='hembra'&&['vaca','novilla'].includes(a.tipo)&&a.estado==='activo'&&model.fincas?.[a.finca_uuid]&&!model.fincas[a.finca_uuid].deleted).map(animal=>({animal,...reproductiveState(history.filter(e=>e.animal_uuid===animal.record_uuid),today)}));
+    const histories=new Map();for(const e of Object.values(model.reproduccion||{}))if(!e.deleted){if(!histories.has(e.animal_uuid))histories.set(e.animal_uuid,[]);histories.get(e.animal_uuid).push(e);}
+    return Object.values(model.animales||{}).filter(a=>!a.deleted&&a.sexo==='hembra'&&['vaca','novilla'].includes(a.tipo)&&a.estado==='activo'&&model.fincas?.[a.finca_uuid]&&!model.fincas[a.finca_uuid].deleted).map(animal=>({animal,...reproductiveState(histories.get(animal.record_uuid)||[],today)}));
 }
 export function projectCalves(model,queue){
     for(const op of queue)if(op.module==='reproduccion'&&op.type!=='delete')for(const calf of op.data.crias||[]){if(model.animales[calf.record_uuid])continue;model.animales[calf.record_uuid]={...calf,record_uuid:calf.record_uuid,finca_uuid:op.data.finca_uuid,madre_uuid:op.data.animal_uuid,padre_uuid:op.data.padre_uuid||null,fecha_nacimiento:op.data.fecha,tipo:'ternero',estado:'activo',deleted:false,version:1,codigo:'Código al sincronizar'};}

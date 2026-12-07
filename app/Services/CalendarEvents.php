@@ -43,7 +43,7 @@ final class CalendarEvents
                 'url'=>$custom?'/calendario/'.$row->id.'?ocurrencia='.$date:$path,'id'=>$row->id,'record_uuid'=>$row->client_uuid,
                 'zona_horaria'=>$custom?$row->zona_horaria:null,'recordatorio_minutos'=>$custom?$row->recordatorio_minutos:null];
         };
-        $owned=fn($class)=>$class::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id));
+        $owned=function($class)use($user,$filters){$query=$class::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id));foreach(['finca_id','animal_id'] as $field)if(!empty($filters[$field])&&($field!=='animal_id'||$class!==\App\Models\Potrero::class))$query->where($field,$filters[$field]);return $query;};
         $activities=$owned(Actividad::class)->withAuthorizedParents($user->id)->whereDate('fecha','<=',$to)->where(fn($q)=>$q->whereDate('fecha','>=',$from)->orWhere(fn($q)=>$q->where('repeticion','!=','ninguna')->whereDate('hasta','>=',$from)))->get();
         foreach($activities as $a)foreach(self::dates($a,$first,$last) as $date)$push('actividades',$a,$date,$a->titulo,$a->categoria,$a->estado==='cancelada'?'cancelada':($a->excepciones[$date]??$a->estado),$a->hora);
         if(\Illuminate\Support\Facades\Schema::hasTable('reproducciones')){
@@ -51,9 +51,11 @@ final class CalendarEvents
             foreach($history as $row){$date=$row->fecha->format('Y-m-d');if($date>=$from&&$date<=$to)$push('reproduccion',$row,$date,ReproductionCycle::TYPES[$row->tipo],'reproduccion','completada');$date=$row->fecha_control?->format('Y-m-d');if($date&&$date>=$from&&$date<=$to)$push('reproduccion:control',$row,$date,'Control reproductivo programado','reproduccion');}
             foreach($history->groupBy('animal_id') as $cycleEvents){$state=ReproductionCycle::summarize($cycleEvents);$row=$cycleEvents->last();foreach(['parto_estimado'=>'Parto estimado','diagnostico_estimado'=>'Diagnóstico de gestación sugerido'] as $field=>$title){$date=$state[$field];if($date&&$date>=$from&&$date<=$to&&($field!=='diagnostico_estimado'||!$cycleEvents->contains(fn($e)=>$e->fecha_control?->format('Y-m-d')===$date)))$push('reproduccion:'.$field,$row,$date,$title.' (estimación)','reproduccion');}}
         }
+        if(empty($filters['_origins_only'])){
         $health=$owned(\App\Models\Salud::class)->where('estado','!=','cancelado')->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->where(function($q)use($from,$to){foreach(['fecha_aplicacion','proxima_aplicacion','fin_carencia'] as $field)$q->orWhereBetween($field,[$from,$to]);})->get();
         foreach($health as $row)foreach(['fecha_aplicacion'=>'Registro sanitario','proxima_aplicacion'=>'Próxima aplicación','fin_carencia'=>'Fin de carencia'] as $field=>$title){$date=$row->$field?->format('Y-m-d');if($date&&$date>=$from&&$date<=$to)$push('salud:'.$field,$row,$date,$title.': '.($row->nombre_producto?:$row->tipo),'sanidad',$field==='fecha_aplicacion'||$field==='fin_carencia'&&$date<$today?'completada':'pendiente');}
         foreach($owned(\App\Models\Potrero::class)->where('estado','activo')->whereNotNull('fecha_ultima_rotacion')->get() as $row){if(!$row->dias_descanso)continue;$date=Day::parse($row->fecha_ultima_rotacion)->addDays($row->dias_descanso)->toDateString();if($date>=$from&&$date<=$to){$row->potrero_id=$row->id;$push('potreros:rotacion',$row,$date,'Rotación: '.$row->nombre,'rotacion');}}
+        }
         if(empty($filters['_planning_only'])){
             foreach($owned(\App\Models\Produccion::class)->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->whereBetween('fecha',[$from,$to])->get() as $row)$push('produccion',$row,$row->fecha->format('Y-m-d'),'Producción: '.$row->litros.' L','produccion','completada');
             foreach(['ingresos'=>\App\Models\Ingreso::class,'egresos'=>\App\Models\Egreso::class] as $module=>$class)foreach(FinancialService::authorized($class,$user->id)->whereBetween('fecha',[$from,$to])->get() as $row)$push($module,$row,$row->fecha->format('Y-m-d'),($module==='ingresos'?'Ingreso registrado: ':'Egreso registrado: ').$row->codigo,'finanzas','completada');
