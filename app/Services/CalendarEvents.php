@@ -26,34 +26,44 @@ final class CalendarEvents
     public static function occursOn(Actividad $activity,string $date): bool
     { $day=Day::parse($date)->startOfDay();return in_array($date,self::dates($activity,$day,$day),true); }
 
-    public function forUser(User $user,string $from,string $to,array $filters=[]): array
+    public function forUser(User $user,string $from,string $to,array $filters=[],?CalendarReadSources $sources=null): array
     {
+        abort_unless(!$sources||$sources->owner===$user->id,403);
         $first=Day::parse($from)->startOfDay();$last=Day::parse($to)->startOfDay();$today=Day::today(config('app.timezone','America/Bogota'))->toDateString();$events=[];
-        $push=function(string $origin,object $row,string $date,string $title,string $category,string $status='pendiente',?string $time=null)use(&$events,$filters,$today){
-            if($status==='pendiente'&&($row instanceof Actividad?Day::parse($date.' '.($time?:'23:59'),$row->zona_horaria)->isPast():$date<$today))$status='vencida';
+        $zoneToday=[];
+        $push=function(string $origin,object $row,string $date,string $title,string $category,string $status='pendiente',?string $time=null)use(&$events,&$zoneToday,$filters,$today){
+            if($status==='pendiente'){
+                if($row instanceof Actividad){$localToday=$zoneToday[$row->zona_horaria]??=Day::today($row->zona_horaria)->toDateString();$past=$date<$localToday||$date===$localToday&&Day::parse($date.' '.($time?:'23:59'),$row->zona_horaria)->isPast();}
+                else $past=$date<$today;
+                if($past)$status='vencida';
+            }
             if(!empty($filters['finca_id'])&&(int)$row->finca_id!==(int)$filters['finca_id']
-                ||!empty($filters['animal_id'])&&(int)$row->animal_id!==(int)$filters['animal_id']
-                ||!empty($filters['potrero_id'])&&(int)$row->potrero_id!==(int)$filters['potrero_id']
+                ||!empty($filters['animal_id'])&&(int)($row->animal_id??0)!==(int)$filters['animal_id']
+                ||!empty($filters['potrero_id'])&&(int)($row->potrero_id??0)!==(int)$filters['potrero_id']
                 ||!empty($filters['categoria'])&&$category!==$filters['categoria']
                 ||!empty($filters['estado'])&&$status!==$filters['estado'])return;
             $module=explode(':',$origin)[0];$custom=$module==='actividades';
             $path=match($module){'ingresos','egresos'=>'/finanzas/'.$module.'/'.$row->id,default=>'/'.$module.'/'.$row->id};
             $events[]=['key'=>$origin.':'.$row->client_uuid.':'.$date,'titulo'=>$title,'fecha'=>$date,'hora'=>$time,'categoria'=>$category,'estado'=>$status,
-                'finca_id'=>$row->finca_id,'animal_id'=>$row->animal_id,'potrero_id'=>$row->potrero_id,'origen'=>$module,'editable'=>$custom,
+                'finca_id'=>$row->finca_id,'animal_id'=>$row->animal_id??null,'potrero_id'=>$row->potrero_id??null,'origen'=>$module,'editable'=>$custom,
                 'url'=>$custom?'/calendario/'.$row->id.'?ocurrencia='.$date:$path,'id'=>$row->id,'record_uuid'=>$row->client_uuid,
                 'zona_horaria'=>$custom?$row->zona_horaria:null,'recordatorio_minutos'=>$custom?$row->recordatorio_minutos:null];
         };
-        $owned=fn($class)=>$class::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id));
+        $owned=function($class)use($user,$filters){$query=$class::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id));foreach(['finca_id','animal_id'] as $field)if(!empty($filters[$field])&&($field!=='animal_id'||$class!==\App\Models\Potrero::class))$query->where($field,$filters[$field]);return $query;};
         $activities=$owned(Actividad::class)->withAuthorizedParents($user->id)->whereDate('fecha','<=',$to)->where(fn($q)=>$q->whereDate('fecha','>=',$from)->orWhere(fn($q)=>$q->where('repeticion','!=','ninguna')->whereDate('hasta','>=',$from)))->get();
         foreach($activities as $a)foreach(self::dates($a,$first,$last) as $date)$push('actividades',$a,$date,$a->titulo,$a->categoria,$a->estado==='cancelada'?'cancelada':($a->excepciones[$date]??$a->estado),$a->hora);
-        if(\Illuminate\Support\Facades\Schema::hasTable('reproducciones')){
-            $history=$owned(\App\Models\Reproduccion::class)->withAuthorizedParents($user->id)->orderBy('fecha')->orderBy('id')->get();
-            foreach($history as $row){$date=$row->fecha->format('Y-m-d');if($date>=$from&&$date<=$to)$push('reproduccion',$row,$date,ReproductionCycle::TYPES[$row->tipo],'reproduccion','completada');$date=$row->fecha_control?->format('Y-m-d');if($date&&$date>=$from&&$date<=$to)$push('reproduccion:control',$row,$date,'Control reproductivo programado','reproduccion');}
-            foreach($history->groupBy('animal_id') as $cycleEvents){$state=ReproductionCycle::summarize($cycleEvents);$row=$cycleEvents->last();foreach(['parto_estimado'=>'Parto estimado','diagnostico_estimado'=>'Diagnóstico de gestación sugerido'] as $field=>$title){$date=$state[$field];if($date&&$date>=$from&&$date<=$to&&($field!=='diagnostico_estimado'||!$cycleEvents->contains(fn($e)=>$e->fecha_control?->format('Y-m-d')===$date)))$push('reproduccion:'.$field,$row,$date,$title.' (estimación)','reproduccion');}}
+        if($sources||\Illuminate\Support\Facades\Schema::hasTable('reproducciones')){
+            if($sources){$history=$sources->history->filter(fn($r)=>(empty($filters['finca_id'])||(int)$r->finca_id===(int)$filters['finca_id'])&&(empty($filters['animal_id'])||(int)$r->animal_id===(int)$filters['animal_id']))->all();usort($history,fn($a,$b)=>[$a->fecha,$a->id]<=>[$b->fecha,$b->id]);$history=collect($history);}
+            else $history=$owned(\App\Models\Reproduccion::class)->withAuthorizedParents($user->id)->select(['id','client_uuid','finca_id','animal_id','tipo','fecha','fecha_control','resultado','dias_gestacion','sin_servicio_registrado'])->orderBy('fecha')->orderBy('id')->toBase()->get();
+            foreach($history as $row){$date=substr($row->fecha,0,10);if($date>=$from&&$date<=$to)$push('reproduccion',$row,$date,ReproductionCycle::TYPES[$row->tipo],'reproduccion','completada');$date=$row->fecha_control?substr($row->fecha_control,0,10):null;if($date&&$date>=$from&&$date<=$to)$push('reproduccion:control',$row,$date,'Control reproductivo programado','reproduccion');}
+            foreach($history->groupBy('animal_id') as $cycleEvents){$state=ReproductionCycle::summarize($cycleEvents->map(fn($event)=>(array)$event));$row=$cycleEvents->last();foreach(['parto_estimado'=>'Parto estimado','diagnostico_estimado'=>'Diagnóstico de gestación sugerido'] as $field=>$title){$date=$state[$field];if($date&&$date>=$from&&$date<=$to&&($field!=='diagnostico_estimado'||!$cycleEvents->contains(fn($e)=>$e->fecha_control===$date)))$push('reproduccion:'.$field,$row,$date,$title.' (estimación)','reproduccion');}}
         }
-        $health=$owned(\App\Models\Salud::class)->where('estado','!=','cancelado')->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->where(function($q)use($from,$to){foreach(['fecha_aplicacion','proxima_aplicacion','fin_carencia'] as $field)$q->orWhereBetween($field,[$from,$to]);})->get();
-        foreach($health as $row)foreach(['fecha_aplicacion'=>'Registro sanitario','proxima_aplicacion'=>'Próxima aplicación','fin_carencia'=>'Fin de carencia'] as $field=>$title){$date=$row->$field?->format('Y-m-d');if($date&&$date>=$from&&$date<=$to)$push('salud:'.$field,$row,$date,$title.': '.($row->nombre_producto?:$row->tipo),'sanidad',$field==='fecha_aplicacion'||$field==='fin_carencia'&&$date<$today?'completada':'pendiente');}
-        foreach($owned(\App\Models\Potrero::class)->where('estado','activo')->whereNotNull('fecha_ultima_rotacion')->get() as $row){if(!$row->dias_descanso)continue;$date=Day::parse($row->fecha_ultima_rotacion)->addDays($row->dias_descanso)->toDateString();if($date>=$from&&$date<=$to){$row->potrero_id=$row->id;$push('potreros:rotacion',$row,$date,'Rotación: '.$row->nombre,'rotacion');}}
+        if(empty($filters['_origins_only'])){
+        $health=$sources?$sources->health->filter(fn($row)=>$row->estado!=='cancelado'):$owned(\App\Models\Salud::class)->where('estado','!=','cancelado')->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->where(function($q)use($from,$to){foreach(['fecha_aplicacion','proxima_aplicacion','fin_carencia'] as $field)$q->orWhereBetween($field,[$from,$to]);})->select(['id','client_uuid','finca_id','animal_id','tipo','nombre_producto','fecha_aplicacion','proxima_aplicacion','fin_carencia'])->toBase()->get();
+        foreach($health as $row)foreach(['fecha_aplicacion'=>'Registro sanitario','proxima_aplicacion'=>'Próxima aplicación','fin_carencia'=>'Fin de carencia'] as $field=>$title){$date=$row->$field?substr($row->$field,0,10):null;if($date&&$date>=$from&&$date<=$to)$push('salud:'.$field,$row,$date,$title.': '.($row->nombre_producto?:$row->tipo),'sanidad',$field==='fecha_aplicacion'||$field==='fin_carencia'&&$date<$today?'completada':'pendiente');}
+        $paddocks=$sources?$sources->paddocks->filter(fn($row)=>$row->estado==='activo'&&$row->fecha_ultima_rotacion):$owned(\App\Models\Potrero::class)->where('estado','activo')->whereNotNull('fecha_ultima_rotacion')->select(['id','client_uuid','finca_id','nombre','dias_descanso','fecha_ultima_rotacion'])->toBase()->get();
+        foreach($paddocks as $source){$row=clone $source;if(!$row->dias_descanso)continue;$date=Day::parse($row->fecha_ultima_rotacion)->addDays($row->dias_descanso)->toDateString();if($date>=$from&&$date<=$to){$row->potrero_id=$row->id;$push('potreros:rotacion',$row,$date,'Rotación: '.$row->nombre,'rotacion');}}
+        }
         if(empty($filters['_planning_only'])){
             foreach($owned(\App\Models\Produccion::class)->whereHas('animal',fn($q)=>$q->where('user_id',$user->id))->whereBetween('fecha',[$from,$to])->get() as $row)$push('produccion',$row,$row->fecha->format('Y-m-d'),'Producción: '.$row->litros.' L','produccion','completada');
             foreach(['ingresos'=>\App\Models\Ingreso::class,'egresos'=>\App\Models\Egreso::class] as $module=>$class)foreach(FinancialService::authorized($class,$user->id)->whereBetween('fecha',[$from,$to])->get() as $row)$push($module,$row,$row->fecha->format('Y-m-d'),($module==='ingresos'?'Ingreso registrado: ':'Egreso registrado: ').$row->codigo,'finanzas','completada');

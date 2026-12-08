@@ -206,24 +206,38 @@ class WorkspaceSync
         abort_unless(($position['owner'] ?? null) === $user->id && ($position['kind'] ?? null) === 'workspace', 404);
 
         return $this->journal->transaction($user->id, function ($head) use ($user, $position) {
-            $catalog = $this->catalog($user);
-            $valid = array_fill_keys(array_keys($this->downloadModules()), []);
-            foreach ($catalog['records'] as $row) {
-                $valid[$row['module']][] = $row['record_uuid'];
+            $modules=$this->downloadModules();$valid=[];$members=[];
+            \App\Models\WorkspaceProfile::firstOrCreate(['user_id'=>$user->id],['name'=>$user->name]);
+            // Always recheck authorization, even when the journal head did not
+            // change. Membership needs IDs only, not full domain serialization.
+            foreach($modules as $module=>$class){
+                $members[$module]=$this->authorizedQuery($module,$user)->orderBy('id')->limit(10001)->pluck('id','client_uuid')->all();
+                abort_if(count($members[$module])>10000,422,'La copia local admite hasta diez mil registros por módulo; la copia anterior se conserva.');
+                $valid[$module]=array_keys($members[$module]);
             }
             $scan = DB::table('workspace_sync_changes')->where('user_id', $user->id)
-                ->whereIn('module',array_keys($this->downloadModules()))
+                ->whereIn('module',array_keys($modules))
                 ->where('sequence', '>', $position['sequence'])->where('sequence', '<=', $head)->orderBy('sequence')->limit(200)->get();
             $changes = [];
+            $rows=collect();
+            foreach($scan->groupBy('module') as $module=>$events){
+                $ids=[];foreach($events as $event)if(isset($members[$module][$event->record_uuid]))$ids[]=$members[$module][$event->record_uuid];
+                if($ids)$rows=$rows->concat($this->authorizedQuery($module,$user)->whereIn('id',array_unique($ids))->get());
+            }
+            $serialized=WorkspaceJournal::serializeMany($rows);$currentByKey=[];
+            foreach($rows->values() as $i=>$row){$module=WorkspaceModules::name($row);$currentByKey[$module.':'.$row->client_uuid]=['module'=>$module]+$serialized[$i];}
             foreach ($scan as $event) {
                 // Publish current authorized values, never a former owner's historical payload.
-                $current = collect($catalog['records'])->first(fn ($r) => $r['module'] === $event->module && $r['record_uuid'] === $event->record_uuid);
+                $current = $currentByKey[$event->module.':'.$event->record_uuid]??null;
                 $changes[] = $current ? ['module' => $event->module, 'action' => 'upsert', 'record' => $current]
                     : ['module' => $event->module, 'action' => 'remove', 'record_uuid' => $event->record_uuid];
             }
             $sequence = $scan->isEmpty() ? $head : (int) $scan->last()->sequence;
 
-            return ['account_id' => $user->id, 'changes' => $changes, 'valid' => $valid, 'references' => $catalog['references'],
+            $paddocks=$this->authorizedQuery('potreros',$user)->orderBy('id')->whereIn('id',array_values($members['potreros']))->get();
+            $paddockData=array_map(fn($row)=>['module'=>'potreros']+$row,WorkspaceJournal::serializeMany($paddocks));
+            return ['account_id' => $user->id, 'changes' => $changes, 'valid' => $valid, 'references' => $this->referenceCatalog($paddockData,$modules),
+                'profile'=>['name'=>$user->name,'photo_url'=>$user->foto_url]+$user->accountStatus(),
                 'cursor' => $this->cursor($user, $sequence), 'has_more' => $sequence < $head];
         });
     }
@@ -232,19 +246,29 @@ class WorkspaceSync
     {
         \App\Models\WorkspaceProfile::firstOrCreate(['user_id'=>$user->id],['name'=>$user->name]);
         $records = [];
-        foreach ($this->downloadModules() as $module => $class) {
-            $query = in_array($module, ['ingresos','egresos'], true) ? FinancialService::authorized($class, $user->id) : $class::where('user_id', $user->id);
-            if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
-            if (! in_array($module, ['fincas','perfil'], true)) $query->whereHas('finca', fn ($q) => $q->delUsuario($user->id));
-            if (in_array($module, ['produccion', 'salud'], true)) $query->whereHas('animal', fn ($q) => $q->where('user_id', $user->id));
+        $modules=$this->downloadModules();
+        foreach ($modules as $module => $class) {
+            $query=$this->authorizedQuery($module,$user);
             $rows = $query->orderBy('id')->limit(10001)->get();
             abort_if($rows->count() > 10000, 422, 'La copia local admite hasta diez mil registros por módulo; la copia anterior se conserva.');
             foreach (WorkspaceJournal::serializeMany($rows) as $row) $records[] = ['module' => $module] + $row;
         }
         $potreros = array_values(array_filter($records, fn ($r) => $r['module'] === 'potreros'));
-        return ['records' => $records, 'references' => ['potreros' => $potreros, 'tipos' => Animal::getTipos(), 'razas' => Animal::getRazas(),
-            'workspace_schema' => array_key_exists('reproduccion',$this->downloadModules())?6:(array_key_exists('actividades',$this->downloadModules())?5:4), 'complete_modules' => array_keys($this->downloadModules()), 'alert_rules' => AlertRules::catalog(),
-            'financial_types'=>\App\Models\Ingreso::getTipos(),'financial_categories'=>\App\Models\Egreso::getCategorias()]];
+        return ['records' => $records, 'references' => $this->referenceCatalog($potreros,$modules)];
+    }
+    private function authorizedQuery(string $module,User $user)
+    {
+        $class=self::MODULES[$module];$query=in_array($module,['ingresos','egresos'],true)?FinancialService::authorized($class,$user->id):$class::where('user_id',$user->id);
+        if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
+        if(!in_array($module,['fincas','perfil'],true))$query->whereHas('finca',fn($q)=>$q->delUsuario($user->id));
+        if(in_array($module,['produccion','salud']))$query->whereHas('animal',fn($q)=>$q->where('user_id',$user->id));
+        return $query;
+    }
+    private function referenceCatalog(array $potreros,array $modules):array
+    {
+        return ['potreros'=>$potreros,'tipos'=>Animal::getTipos(),'razas'=>Animal::getRazas(),
+            'workspace_schema'=>isset($modules['reproduccion'])?6:(isset($modules['actividades'])?5:4),'complete_modules'=>array_keys($modules),'alert_rules'=>AlertRules::catalog(),
+            'financial_types'=>\App\Models\Ingreso::getTipos(),'financial_categories'=>\App\Models\Egreso::getCategorias()];
     }
 
     private function cursor(User $user, int $sequence): string

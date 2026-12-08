@@ -3,7 +3,7 @@ import json,os,re,tempfile,uuid
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 import automatic
-BASE='http://127.0.0.1:8099';automatic.BASE=BASE
+BASE=os.environ.get('BOVISOFT_TEST_URL','http://127.0.0.1:8099');automatic.BASE=BASE
 suffix=uuid.uuid4().hex[:8]
 def login(page):
     page.goto(BASE+'/login',wait_until='networkidle');page.locator('[name=email]').fill('performance@example.test');page.locator('[name=password]').fill(os.environ['BOVISOFT_BROWSER_TEST_PASSWORD']);page.locator('form[action$="/login"] button[type=submit]').click();page.wait_for_url('**/dashboard');page.wait_for_function('document.body?.dataset.offlineWarm==="true"',timeout=180000)

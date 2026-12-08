@@ -12,7 +12,10 @@ class FincaController extends Controller
 {
     public function index()
     {
-        $fincas = Finca::delUsuario(Auth::id())->orderBy('created_at', 'desc')->get();
+        $fincas = Finca::delUsuario(Auth::id())->withCount([
+            'animales as authorized_animales_count'=>fn($q)=>$q->where('user_id',Auth::id()),
+            'potreros as authorized_potreros_count'=>fn($q)=>$q->where('user_id',Auth::id()),
+        ])->orderBy('created_at', 'desc')->get();
 
         return view('fincas.index', compact('fincas'));
     }

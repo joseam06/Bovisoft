@@ -1,6 +1,7 @@
 // One map for the normal dashboard and its authorized Workspace projection.
 // Geographic tiles are network-only; account records never enter Cache API.
-const maps = new Map();
+import {visualLibrary} from './visual-libraries.js';
+const maps = new Map(),loads=new WeakMap();
 // Static inline geometry: a rebuilt offline map must not fetch its marker image.
 const markerGraphic = '<svg xmlns="http://www.w3.org/2000/svg" width="25" height="41" viewBox="0 0 25 41" aria-hidden="true" focusable="false"><path fill="#b91c1c" stroke="#7f1d1d" d="M12.5 40C10 33 1 23 1 13a11.5 11.5 0 0 1 23 0c0 10-9 20-11.5 27Z"/><circle cx="12.5" cy="13" r="5" fill="#fff"/></svg>';
 
@@ -65,7 +66,12 @@ export function clearDashboardMap(main = document) {
 
 export function renderDashboardMap(main, farms, {accountId = document.body.dataset.boviAccount, local = true} = {}) {
     const container = main.querySelector('#map');
-    if (!container || !window.L) return;
+    if (!container) return;
+    if(!window.L){
+        const token={};loads.set(container,token);
+        visualLibrary('leaflet').then(()=>{if(container.isConnected&&loads.get(container)===token&&String(document.body.dataset.boviAccount)===String(accountId))renderDashboardMap(main,farms,{accountId,local});}).catch(()=>{if(container.isConnected&&loads.get(container)===token)container.textContent='No se pudo cargar el mapa. Las coordenadas permanecen en las fichas de tus fincas.';});
+        return;
+    }
     // Discard detached maps before building a new one during offline navigation.
     for (const [old] of maps) if (!old.isConnected) clearDashboardMap(old);
     let state = maps.get(container);

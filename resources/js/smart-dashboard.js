@@ -1,6 +1,7 @@
 import {dashboardFilters,dashboardInsights,dashboardWidgets,dashboardPresets} from './dashboard-insights.js';
 import {format as money,cents,decimal} from './sync/money.js';
 import {renderDashboardMap,clearDashboardMap} from './dashboard-map.js';
+import {visualLibrary} from './visual-libraries.js';
 const contexts=new Map(),drafts=new WeakSet();
 const text=(tag,value,cls='')=>{const n=document.createElement(tag);n.textContent=value;n.className=cls;return n;};
 const known=(summary,...modules)=>modules.every(m=>summary.availability?.[m]);
@@ -23,6 +24,7 @@ function paintChart(main,name,summary){
 }
 function charts(main,context){
     const figures=[...main.querySelectorAll('[data-smart-chart]')];
+    if(!window.Chart){if(!context.chartLoading){context.chartLoading=true;visualLibrary('chart').then(()=>{if(contexts.get(main)===context&&context.root.isConnected&&String(document.body.dataset.boviAccount)===context.accountId)charts(main,context);}).catch(()=>{context.chartLoading=false;});}return;}
     if(!context.observer&&'IntersectionObserver'in window)context.observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.dataset.smartVisible='true';paintChart(main,entry.target.dataset.smartChart,context.summary);}},{rootMargin:'160px'});
     for(const figure of figures){if(figure.dataset.smartVisible==='true'||!context.observer)paintChart(main,figure.dataset.smartChart,context.summary);else context.observer.observe(figure);}
 }
@@ -42,7 +44,7 @@ export function renderSmartDashboard(main,summary,preferences,{local=false,lastS
     if(known(summary,'ingresos','egresos')){for(const n of main.querySelectorAll('[data-smart-money]'))n.textContent='$ '+money(summary.money[n.dataset.smartMoney]);main.querySelector('[data-smart-comparison]').textContent=comparison(summary);}
     if(known(summary,'salud','animales'))for(const n of main.querySelectorAll('[data-smart-sanitary]'))n.textContent=summary.sanitary[n.dataset.smartSanitary];
     if(known(summary,'reproduccion','animales'))for(const n of main.querySelectorAll('[data-smart-reproduction]')){const value=summary.reproduction[n.dataset.smartReproduction];n.textContent=value===null?'Sin datos':String(value)+(n.dataset.smartReproduction==='tasa'?' %':'');}
-    if(known(summary,'actividades','salud','potreros','reproduccion'))for(const [group,events]of Object.entries(summary.agenda)){main.querySelector('[data-smart-agenda-count="'+group+'"]').textContent=events.length;listEvents(main.querySelector('[data-smart-agenda="'+group+'"]'),events);}
+    if(known(summary,'actividades','salud','potreros','reproduccion'))for(const [group,events]of Object.entries(summary.agenda)){main.querySelector('[data-smart-agenda-count="'+group+'"]').textContent=summary.agenda_counts?.[group]??events.length;listEvents(main.querySelector('[data-smart-agenda="'+group+'"]'),events);}
     const alerts=main.querySelector('[data-smart-alerts]');if(known(summary,'salud','potreros','actividades','reproduccion')){alerts.replaceChildren();for(const row of summary.alerts){const a=text('a','','smart-alert');a.href=row.url||'/salud/'+row.salud_id;a.append(text('strong',row.titulo),text('span',row.descripcion));alerts.append(a);}if(!summary.alerts.length)alerts.append(text('p','No hay alertas en las reglas y fechas consultadas.','smart-empty'));}
     const table=main.querySelector('[data-smart-farm-comparison]');if(known(summary,'fincas','produccion','ingresos','egresos')){table.replaceChildren();for(const row of summary.farm_comparison){const tr=document.createElement('tr');tr.append(text('td',row.nombre));for(const field of ['litros','ingresos','egresos','neto'])tr.append(text('td',(field==='litros'?'':'$ ')+money(row[field])));table.append(tr);}}
     const filters=main.querySelector('[data-dashboard-filters]'),f=summary.filters;

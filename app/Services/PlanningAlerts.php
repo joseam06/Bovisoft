@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Schema;
 final class PlanningAlerts {
     public function forUser(User $user):array{
         if(!Schema::hasTable('actividades'))return [];
-        $today=today()->toDateString();$events=app(CalendarEvents::class)->forUser($user,today()->subDays(30)->toDateString(),today()->addDays(14)->toDateString(),['_planning_only'=>true]);return self::fromEvents($events,$today);
+        $today=today()->toDateString();$events=app(CalendarEvents::class)->forUser($user,today()->subDays(30)->toDateString(),today()->addDays(14)->toDateString(),['_planning_only'=>true,'_origins_only'=>true]);return self::fromEvents($events,$today);
     }
     public static function fromEvents(array $events,string $today):array{
         $alerts=[];

@@ -12,9 +12,13 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/vendor/inter/inter.css">
+    @if(request()->is('fincas/*') && !($offlineShell ?? false))
     <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
     <script src="/vendor/leaflet/leaflet.js"></script>
+    @endif
+    @if(request()->is('produccion', 'finanzas') && !($offlineShell ?? false))
     <script src="/vendor/chart/chart.js"></script>
+    @endif
     
     <style>
         
@@ -495,7 +499,10 @@
         });
     }
 
-    // Cargar badge al iniciar (solo conteo, sin abrir dropdown)
+    window.addEventListener('bovi:alerts-ready',function(){alertasCargadas=true;});
+    // The authorized Workspace projection supplies the badge and dropdown.
+    // Retain the ordinary online fallback when automatic offline is disabled.
+    @if(!config('offline.workspace.enabled'))
     document.addEventListener('DOMContentLoaded', function() {
         fetch('{{ route("api.alertas.recientes") }}', {
             headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
@@ -511,6 +518,7 @@
             }
         });
     });
+    @endif
 
     // Cerrar campanita al hacer clic fuera
     document.addEventListener('click', function(event) {

@@ -1,4 +1,4 @@
-<section class="calendar-form-panel" data-push-settings data-push-account="{{ auth()->id() }}">
+<section class="calendar-form-panel" data-push-settings data-push-account="{{ auth()->id() }}" data-push-enabled="{{ config('push.enabled') ? 'true' : 'false' }}">
     <h2 class="text-lg font-bold text-gray-800">Notificaciones en tus dispositivos</h2>
     <p class="text-sm text-gray-600 mt-2">Los avisos necesitan Internet y un navegador compatible. La aceptación del servicio push no garantiza que el dispositivo los muestre.</p>
     <p data-push-message role="status" class="text-sm text-gray-700 my-4">{{ ($offlineTemplate??false)?'Conéctate para administrar las notificaciones.':'Consultando configuración…' }}</p>

@@ -15,6 +15,7 @@ async function api(path,body=null,method='POST'){
 function preferences(form){return {enabled:form.elements.enabled.checked,categories:[...form.querySelectorAll('[name="categories[]"]:checked')].map(i=>i.value),lead_minutes:Number(form.elements.lead_minutes.value),timezone:form.elements.timezone.value,preferred_time:form.elements.preferred_time.value||null,quiet_start:form.elements.quiet_start.value||null,quiet_end:form.elements.quiet_end.value||null,discreet:form.elements.discreet.checked};}
 async function refresh(){
     if(!root()||!root().querySelector('[data-online-sensitive]'))return;
+    if(root().dataset.pushEnabled!=='true'){for(const input of root().querySelectorAll('input,select,button'))input.disabled=true;message('Las notificaciones push no est\u00e1n habilitadas en este servidor.');return;}
     if(!navigator.onLine){message('Conéctate para administrar las notificaciones.');return;}
     const result=await api('estado');status=result;const form=root().querySelector('[data-push-preferences]');
     for(const [name,value]of Object.entries(result.preferences)){if(name==='categories'){for(const input of form.querySelectorAll('[name="categories[]"]'))input.checked=value.includes(input.value);}else if(form.elements[name]){if(form.elements[name].type==='checkbox')form.elements[name].checked=value;else form.elements[name].value=value??'';}}

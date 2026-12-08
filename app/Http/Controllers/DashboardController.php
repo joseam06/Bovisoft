@@ -13,6 +13,9 @@ class DashboardController extends Controller
         $filters=DashboardFilters::from($request);$result=app(DashboardInsights::class)->forUser($request->user(),$filters);
         $profile=WorkspaceProfile::firstOrCreate(['user_id'=>$request->user()->id],['name'=>$request->user()->name]);
         $summary=$result['summary']+['availability'=>array_fill_keys($result['complete_modules'],true)];
+        // The dashboard displays four previews per group; Calendar retains
+        // the complete agenda. Keep exact totals without embedding every event.
+        foreach($summary['agenda'] as $group=>$events){$summary['agenda_counts'][$group]=count($events);$summary['agenda'][$group]=array_slice($events,0,4);}
         return view('dashboard',['summary'=>$summary,'fincas'=>$result['fincas'],'dashboardPreferences'=>$profile->dashboard_preferences??DashboardPreferences::defaults(),'dashboardProfile'=>$profile,'widgetLabels'=>DashboardPreferences::WIDGETS]);
     }
     public function preferences(Request $request){

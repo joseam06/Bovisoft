@@ -1,5 +1,7 @@
 import {cents,decimal,sum,format} from './money';
 import {localDate,addDays,bind,relatedForm} from './module-views';
+import {visualLibrary} from '../visual-libraries';
+const chartLoads=new WeakMap();
 export function finance(model,params=new URLSearchParams()){
     const today=localDate(),period=params.get('periodo')||'mes',farm=params.get('finca_id');let start=null,end=today;
     if(period==='dia')start=today;
@@ -70,6 +72,7 @@ export function hydrateFinance(main,model,data,path){
         for(const [key,amount] of groups){const node=pattern.cloneNode(true),spans=node.querySelectorAll('span');spans[0].textContent=(module==='ingresos'?data.references.financial_types:data.references.financial_categories)?.[key]||key;spans[1].textContent='$'+format(amount);list.append(node);}
     }
     const canvas=main.querySelector('#flujoCajaChart');
+    if(canvas&&!window.Chart){const token={},account=document.body.dataset.boviAccount;chartLoads.set(canvas,token);visualLibrary('chart').then(()=>{if(canvas.isConnected&&chartLoads.get(canvas)===token&&document.body.dataset.boviAccount===account)hydrateFinance(main,model,data,path);}).catch(()=>{});}
     if(canvas&&window.Chart){Chart.getChart(canvas)?.destroy();const months=Array.from({length:6},(_,i)=>{const date=new Date(localDate()+'T12:00Z');date.setUTCDate(1);date.setUTCMonth(date.getUTCMonth()-5+i);return date.toISOString().slice(0,7);});
         const amounts=module=>months.map(month=>sum(Object.values(model[module]).filter(r=>!r.deleted&&r.fecha.startsWith(month)&&(!summary.farm||r.finca_uuid===summary.farm.record_uuid))));const income=amounts('ingresos'),expense=amounts('egresos');
         new Chart(canvas,{type:'bar',data:{labels:months,datasets:[{label:'Ingresos',data:income.map(n=>Number(n)/100),backgroundColor:'#16a34a'},{label:'Egresos',data:expense.map(n=>Number(n)/100),backgroundColor:'#dc2626'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': $'+format((c.datasetIndex?expense:income)[c.dataIndex])}}}}});

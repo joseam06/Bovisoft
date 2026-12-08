@@ -11,11 +11,19 @@ use Illuminate\Support\Facades\Gate;
 
 class AnimalController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $animales = $this->authorized()->with(['finca', 'potrero'])->orderBy('created_at', 'desc')->get();
-
-        return view('fincas.animales.index', compact('animales'));
+        $filters=$request->validate(['q'=>'nullable|string|max:150','tipo'=>'nullable|in:vaca,toro,ternero,novilla','finca_id'=>'nullable|integer|min:1']);
+        $query=$this->authorized();
+        $animalStats=(clone $query)->selectRaw('tipo, count(*) as total')->groupBy('tipo')->pluck('total','tipo')->all();
+        $animalStats['total']=array_sum($animalStats);
+        if(!empty($filters['q'])){$term='%'.str_replace(['!','%','_'],['!!','!%','!_'],mb_strtolower($filters['q'])).'%';$query->where(fn($q)=>$q->whereRaw("LOWER(nombre) LIKE ? ESCAPE '!'",[$term])->orWhereRaw("LOWER(codigo) LIKE ? ESCAPE '!'",[$term]));}
+        if(!empty($filters['tipo']))$query->where('tipo',$filters['tipo']);
+        if(!empty($filters['finca_id']))$query->where('finca_id',$filters['finca_id']);
+        $pagination=$query->with(['finca:id,nombre','potrero:id,nombre'])->orderByDesc('created_at')->orderByDesc('id')->paginate(50)->withQueryString();
+        $animales=$pagination->getCollection();
+        $filterFarms=Finca::delUsuario(Auth::id())->whereHas('animales',fn($q)=>$q->where('user_id',Auth::id()))->orderBy('nombre')->get(['id','nombre']);
+        return view('fincas.animales.index', compact('animales','pagination','animalStats','filterFarms'));
     }
 
     private function authorized()

@@ -1,7 +1,11 @@
+import {recordPages} from './record-pages.js';
 import {localDate,addDays} from './module-views.js';
 import {localCalendarEvents} from '../calendar-records.js';
+const memo=new WeakMap();
 export function alerts(model,catalog,today=localDate(),planningEvents=null){
     if(!catalog?.rules)return [];
+    const previous=!planningEvents&&memo.get(model);
+    if(previous&&previous.catalog===catalog&&previous.today===today)return previous.rows;
     const found=new Map(),dateLabel=d=>d.split('-').reverse().join('/');
     for(const r of Object.values(model.salud||{})){
         if(r.deleted||r.estado==='cancelado')continue;
@@ -26,14 +30,16 @@ export function alerts(model,catalog,today=localDate(),planningEvents=null){
         if(!event.key.startsWith('actividades:')&&!event.key.startsWith('reproduccion:')||!['pendiente','vencida'].includes(event.estado))continue;
         const row={id:'plan-'+event.key,tipo:event.categoria,nivel:event.fecha<today?'urgente':'info',titulo:event.titulo,descripcion:event.fecha+' · '+(event.hora||'Todo el día'),animal:'Actividad ganadera',finca:'Consulta el registro de origen',fecha:dateLabel(event.fecha),salud_id:null,url:event.url,categoria:null,icono:event.categoria==='reproduccion'?'fa-dna':'fa-calendar-days',color:'red'};found.set(row.id,row);
     }
-    const rank={critico:0,urgente:1,advertencia:2,info:3};return [...found.values()].sort((a,b)=>rank[a.nivel]-rank[b.nivel]||a.id.localeCompare(b.id));
+    const rank={critico:0,urgente:1,advertencia:2,info:3},rows=[...found.values()].sort((a,b)=>rank[a.nivel]-rank[b.nivel]||a.id.localeCompare(b.id));
+    if(!planningEvents)memo.set(model,{catalog,today,rows});return rows;
 }
 export function hydrateAlerts(main,rows){
     for(const node of main.querySelectorAll('[data-alert-stat]'))node.textContent=node.dataset.alertStat==='total'?rows.length:rows.filter(r=>r.nivel===node.dataset.alertStat).length;
     for(const list of main.querySelectorAll('[data-alert-list]')){
+        list.parentElement.querySelector('[data-alert-server-pagination]')?.remove();
         const pattern=list.querySelector('[data-alert-row]')?.cloneNode(true);if(!pattern)continue;
         const items=rows.filter(r=>r.nivel===list.dataset.alertList);list.replaceChildren();
-        for(const row of items){const node=pattern.cloneNode(true);node.dataset.alertId=row.id;node.querySelectorAll('[data-alert-field]').forEach(n=>{n.textContent=row[n.dataset.alertField]??'';if(n.dataset.alertField==='categoria_label')n.parentElement.hidden=!row.categoria;});const icon=node.firstElementChild?.querySelector('i');if(icon)icon.className='fa-solid '+row.icono+' text-'+row.color+'-600';node.querySelectorAll('a').forEach(a=>a.href=row.url||'/salud/'+row.salud_id);list.append(node);}
+        recordPages(list,items,row=>{const node=pattern.cloneNode(true);node.dataset.alertId=row.id;node.querySelectorAll('[data-alert-field]').forEach(n=>{n.textContent=row[n.dataset.alertField]??'';if(n.dataset.alertField==='categoria_label')n.parentElement.hidden=!row.categoria;});const icon=node.firstElementChild?.querySelector('i');if(icon)icon.className='fa-solid '+row.icono+' text-'+row.color+'-600';node.querySelectorAll('a').forEach(a=>a.href=row.url||'/salud/'+row.salud_id);return node;},{size:40,label:'alertas'});
         list.closest('[data-alert-section]')?.toggleAttribute('hidden',!items.length);
     }
 }

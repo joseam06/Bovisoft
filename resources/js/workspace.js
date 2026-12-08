@@ -1,3 +1,4 @@
+import {sameDownloadState} from './sync/idle-delta.js';
 import {storeReady as identityStoreReady, ensureWorker, workerCall, identity} from './offline-guard';
 import {createAutomaticVault, seal, readVault} from './workspace-crypto';
 import {acknowledge, applyDelta as applyRemoteChanges, nextOperation, missingParents, prepareOperation, sameActor, syncError, retryAfterMs, backoffMs} from './sync/protocol';
@@ -46,8 +47,8 @@ function startWorkspace() {
     let queueSignature = '', archiveSignature = '';
     const unchanged = Symbol('unchanged workspace');
     const interactiveWrites=new Set(), submittedForms=new WeakMap(), busyForms=new WeakSet();
-    let syncPromise;
-    let searchControl;
+    let syncPromise,profileCheckedAt=0;
+    let searchControl,bellRows;
     let projectionSource, projectionModel, projectionDay;
     function installSearch(){searchControl=globalSearch({
         local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue,complete:data.references.complete_modules};},
@@ -115,7 +116,7 @@ function startWorkspace() {
     function applyProfile(profile) {
         document.querySelectorAll('[data-account-field]').forEach(node=>node.textContent=profile?.[node.dataset.accountField]||'');
         document.querySelectorAll('[data-account-avatar]').forEach(node=>{
-            if(profile?.photoData){const img=document.createElement('img');img.src=profile.photoData;img.alt='Foto';img.className='w-full h-full object-cover';node.replaceChildren(img);}
+            if(profile?.photoData){if(node.querySelector('img')?.getAttribute('src')===profile.photoData)return;const img=document.createElement('img');img.src=profile.photoData;img.alt='Foto';img.className='w-full h-full object-cover';node.replaceChildren(img);}
             else if(!profile || shell)node.innerHTML='<i class="fa-solid fa-user text-white text-lg"></i>';
         });
     }
@@ -150,6 +151,7 @@ function startWorkspace() {
         clearDashboardMap(main);
         searchControl?.clear();
         projectionSource=projectionModel=projectionDay=null;
+        bellRows=null;hydrateBell([]);if($('badge-campanita'))$('badge-campanita').classList.add('hidden');if($('btn-campanita'))$('btn-campanita').disabled=true;
         applyProfile(null);
         key = null; data = null; editing = null; clearTimeout(syncTimer); active = false; uploading = false;
         delete document.body.dataset.offlineReady;
@@ -174,11 +176,13 @@ function startWorkspace() {
         const security = await (await workspaceStore()).security();
         const stored = security.accountId && !security.pendingLogout && await (await workspaceStore()).workspace(security.accountId);
         if (!stored?.automaticKey) return false;
-        const decoded = await readVault(stored);
+        const reusable=data&&key&&vault?.revision===stored.revision&&vault?.generation===stored.generation&&vault?.accountId===stored.accountId&&epoch===security.epoch;
+        const decoded = reusable?data:await readVault(stored);
         const now = await (await workspaceStore()).security();
         if (now.accountId !== stored.accountId || now.epoch !== security.epoch || now.pendingLogout) return false;
         for(const module of Object.keys(modules))decoded.base[module] ||= {};
         vault = stored; data = decoded; key = stored.automaticKey; epoch = now.epoch; active = true;
+        if($('btn-campanita'))$('btn-campanita').disabled=false;
         applyProfile(data.profile);
         document.body.dataset.offlineReady = 'true';
         return true;
@@ -229,7 +233,8 @@ function startWorkspace() {
         for(const op of source.queue)if(op.module==='egresos'){
             const expense=result.egresos[op.record_uuid],health=result.salud[expense?.salud_uuid];if(health)health.version++;
         }
-        for(const health of Object.values(result.salud||{}))health.egreso_vinculado=Object.values(result.egresos||{}).some(e=>!e.deleted&&e.salud_uuid===health.record_uuid);
+        const linkedHealth=new Set(Object.values(result.egresos||{}).filter(e=>!e.deleted&&e.salud_uuid).map(e=>e.salud_uuid));
+        for(const health of Object.values(result.salud||{}))health.egreso_vinculado=linkedHealth.has(health.record_uuid);
         const model=enrich(result);
         if(source===data){projectionSource=source;projectionDay=day;projectionModel=model;}
         return model;
@@ -250,12 +255,15 @@ function startWorkspace() {
         const script=$('offline-record-data');
         if(!script||!data||!key)return;
         let supplied;try{supplied=JSON.parse(script.textContent);}catch{return;}
+        if(!Array.isArray(supplied)||!supplied.some(({module,record})=>data.base[module]&&record?.record_uuid&&(!data.base[module][record.record_uuid]||data.base[module][record.record_uuid].version<record.version)))return;
         await mutate(working=>{
+            let changed=false;
             for(const {module,record} of supplied){
                 if(!working.base[module]||!record?.record_uuid)continue;
                 const current=working.base[module][record.record_uuid];
-                if(!current||current.version<record.version)working.base[module][record.record_uuid]=record;
+                if(!current||current.version<record.version){working.base[module][record.record_uuid]=record;changed=true;}
             }
+            if(!changed)return unchanged;
         });
     }
     function extractPage(doc,path,live=false) {
@@ -264,7 +272,7 @@ function startWorkspace() {
         if(live){
             const originals=element.querySelectorAll('canvas');
             clone.querySelectorAll('canvas').forEach((canvas,i)=>{
-                if(['distribucionChart','produccionChart','chartProduccion'].includes(canvas.id)||canvas.closest('[data-smart-chart]'))return;
+                if(['distribucionChart','produccionChart','chartProduccion','flujoCajaChart'].includes(canvas.id)||canvas.closest('[data-smart-chart]'))return;
                 try{const img=document.createElement('img');img.src=originals[i].toDataURL();img.alt='Gráfica guardada';img.className=canvas.className;canvas.replaceWith(img);}catch{canvas.remove();}
             });
         }
@@ -272,6 +280,11 @@ function startWorkspace() {
         // Collection data comes from the complete catalog. Keep only the native
         // row pattern, avoiding thousands of duplicated rows in encrypted HTML.
         if(new URL(path,location.origin).pathname==='/animales')clone.querySelectorAll('#tabla-animales tbody tr').forEach((row,index)=>{if(index)row.remove();});
+        // Native collection templates are reconstructed from the full catalog;
+        // do not encrypt duplicate rows, pagination controls or generated cards.
+        clone.querySelectorAll('[data-alert-list]').forEach(list=>list.querySelectorAll('[data-alert-row]').forEach((row,i)=>{if(i)row.remove();}));
+        clone.querySelectorAll('[data-reproduction-rows],[data-reproduction-animals]').forEach(list=>list.replaceChildren());
+        clone.querySelectorAll('[data-record-pagination],[data-alert-server-pagination],[data-server-pagination]').forEach(node=>node.remove());
         clone.querySelectorAll('*').forEach(node=>{
             for(const attribute of [...node.attributes])if(attribute.name.startsWith('on'))node.removeAttribute(attribute.name);
             if(node.tagName==='IMG'&&node.src&&!node.src.startsWith('data:')&&new URL(node.src,location.href).origin!==location.origin)node.remove();
@@ -283,11 +296,13 @@ function startWorkspace() {
         if(!data||!key||localView||shell||!/^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname))return;
         const page=extractPage(document,location.pathname+location.search,true);
         if(!page)return;
-        await mutate(working=>{working.pages||={};working.pages[page.path]=page;});
+        if(JSON.stringify(data.pages?.[page.path])===JSON.stringify(page))return;
+        await mutate(working=>{if(JSON.stringify(working.pages?.[page.path])===JSON.stringify(page))return unchanged;working.pages||={};working.pages[page.path]=page;});
     }
     async function warmPages() {
         if(warmPromise||!connected()||!key)return warmPromise;
         warmPromise=(async()=>{
+            const expected=actor(),pages={};
             const paths=new Set(['/dashboard','/fincas','/fincas/create','/animales','/animales/create']);
             if(data.views?.animales?.index)paths.delete('/animales');
             if(/^\/(fincas|animales|potreros|produccion|salud|calendario|reproduccion)\/\d+(\/edit)?$/.test(location.pathname)){
@@ -298,12 +313,14 @@ function startWorkspace() {
                 if(data.pages?.[path])continue;
                 try{
                     const response=await fetch(path,{cache:'no-store',headers:{Accept:'text/html'}});
-                    if(!response.ok||response.headers.get('X-Bovisoft-Account')!==vault.accountId)continue;
+                    await assertActor(expected);
+                    if(!response.ok||response.headers.get('X-Bovisoft-Account')!==expected.accountId)continue;
                     const doc=new DOMParser().parseFromString(await response.text(),'text/html');
                     const page=extractPage(doc,path);if(!page)continue;
-                    await mutate(working=>{working.pages||={};working.pages[path]=page;});
+                    pages[path]=page;
                 }catch{break;}
             }
+            if(Object.keys(pages).length)await mutate(working=>{working.pages||={};Object.assign(working.pages,pages);},{},null,{actor:expected});
         })().finally(()=>{warmPromise=null;});
         return warmPromise;
     }
@@ -419,7 +436,10 @@ function startWorkspace() {
             root.querySelectorAll('form[action]').forEach(form=>{form.action='/'+module+'/'+key;form.removeAttribute('onsubmit');form.querySelectorAll('[name="base_version"]').forEach(input=>input.value=row.version);});
         };
         if(path==='/animales'){
-            const farmFilter=main.querySelector('#filtro-finca');if(farmFilter){farmFilter.replaceChildren(new Option('Todas las fincas','todas'));for(const farm of farms)farmFilter.add(new Option(farm.nombre,String(farm.id||farm.record_uuid)));}
+            main.querySelector('[data-server-pagination]')?.remove();
+            const params=new URLSearchParams(location.search);
+            for(const [id,name]of [['busqueda','q'],['filtro-tipo','tipo']]){const input=main.querySelector('#'+id);if(input)input.value=params.get(name)||'';}
+            const farmFilter=main.querySelector('#filtro-finca');if(farmFilter){farmFilter.replaceChildren(new Option('Todas las fincas','todas'));for(const farm of farms)farmFilter.add(new Option(farm.nombre,String(farm.id||farm.record_uuid)));farmFilter.value=params.get('finca_id')||'todas';}
             const body=main.querySelector('#tabla-animales tbody'),template=body?.querySelector('tr');
             if(!template)return animals.length===0;
             const pattern=template.cloneNode(true);body.replaceChildren();
@@ -444,6 +464,7 @@ function startWorkspace() {
                 const noResults=main.querySelector('#sin-resultados');if(noResults)noResults.classList.toggle('hidden',matches.length>0);
             };
             main.querySelectorAll('input[type="text"],input[type="search"],select').forEach(input=>{input.addEventListener('input',filter);input.addEventListener('change',filter);});
+            filter();
         }
         if(path==='/fincas'){
             const grid=main.querySelector('#fincas-grid'),template=grid?.querySelector('.finca-card');
@@ -641,11 +662,12 @@ function startWorkspace() {
             await assertActor(expected);
             const current = await (await workspaceStore()).workspace(expected.accountId);
             const encryptionKey=current.automaticKey;
-            const working = await readVault(current,encryptionKey);
+            const reusable=data&&key&&vault?.accountId===current.accountId&&vault?.generation===current.generation&&vault?.revision===current.revision&&epoch===expected.epoch;
+            const working = reusable?structuredClone(data):await readVault(current,encryptionKey);
             await assertActor(expected);
             if(expectedRevision && current.revision!==expectedRevision){data=working;vault=current;key=encryptionKey;return false;}
             const result = await callback(working);
-            if(result===unchanged){await assertActor(expected);data=working;vault=current;key=encryptionKey;return false;}
+            if(result===unchanged){await assertActor(expected);if(!reusable){data=working;vault=current;key=encryptionKey;}return false;}
             const saved = await seal(working, encryptionKey, {...current,...metadata});
             try { await (await workspaceStore()).commitWorkspace(saved, expected.epoch, current.revision, guard?.lease); }
             catch(failure){if(failure.code==='BOVI_REVISION_CHANGED')continue;throw failure;}
@@ -659,8 +681,15 @@ function startWorkspace() {
           throw new Error('Otra pestaña está guardando cambios. Tus datos se conservan; vuelve a intentar.');
         });
     }
+    function profileMetadata(delta){
+        const p=delta.profile;if(!p||typeof p.name!=='string'||typeof p.email!=='string'||!(p.photo_url===null||typeof p.photo_url==='string'))return null;
+        const value={name:p.name,email:p.email,photo_url:p.photo_url};
+        for(const field of ['email_verified','google_linked','has_user_password','legacy_email_access'])if(typeof p[field]==='boolean')value[field]=p[field];return value;
+    }
     function applyDelta(working, delta, accountId=session?.account_id) {
         applyRemoteChanges(working,delta,accountId);
+        const profile=profileMetadata(delta);
+        if(profile){const changed=working.profile?.photo_url!==profile.photo_url;working.profile={...working.profile,...profile};if(changed)delete working.profile.photoData;}
         const farmIds=new Set(Object.values(working.base.fincas).map(f=>Number(f.id)));
         working.production=(working.production||[]).filter(r=>farmIds.has(Number(r.finca_id)));
     }
@@ -711,13 +740,21 @@ function startWorkspace() {
     }
     async function refreshShell() {
         if (!key || !connected()) return;
+        const expected=actor();
+        // Public shell checks survive document navigation, never authentication.
+        let checked;try{checked=JSON.parse(sessionStorage.getItem('bovi-shell-check-v1'));}catch{}
+        const age=Date.now()-(checked?.at||0);
+        if(checked?.version===vault.shellVersion&&age>=0&&age<60000&&await workerCall({type:'CHECK_SHELL',version:vault.shellVersion}))return;
         const response=await fetch('/offline/asset-manifest',{cache:'no-store',headers:{Accept:'application/json'}});
         if (!response.ok) throw new Error('No se pudo actualizar la interfaz. La copia anterior y los pendientes se conservan.');
         const manifest=await response.json();
-        if (manifest.version===vault.shellVersion && await workerCall({type:'CHECK_SHELL',version:manifest.version})) return;
+        await assertActor(expected);
+        const remember=()=>{try{sessionStorage.setItem('bovi-shell-check-v1',JSON.stringify({version:manifest.version,at:Date.now()}));}catch{}};
+        if (manifest.version===vault.shellVersion && await workerCall({type:'CHECK_SHELL',version:manifest.version})){remember();return;}
         await workerCall({type:'PREPARE_SHELL',manifest:{...manifest,automaticMode:true}});
         const views=await nativeViews();
-        await mutate(working=>{working.views=views;}, {shellVersion:manifest.version});
+        await mutate(working=>{working.views=views;}, {shellVersion:manifest.version},null,{actor:expected});
+        remember();
     }
     async function automaticDownload() {
         if (preparing || !connected() || !session?.account_id || !session.workspace_enabled) return;
@@ -788,7 +825,7 @@ function startWorkspace() {
         if(data&&key)window.dispatchEvent(new Event('bovi:search-refresh'));
         const model=data&&(data.base?.perfil||data.references.alert_rules)?projected():null;
         if(data?.base?.perfil){const profile=Object.values(model.perfil)[0];if(profile)applyProfile({...data.profile,name:profile.name});}
-        if(data?.references.alert_rules){const urgent=alerts(model,data.references.alert_rules).filter(r=>['critico','urgente'].includes(r.nivel)).length,badge=$('badge-campanita');if(badge){badge.textContent=urgent>9?'9+':String(urgent);badge.classList.toggle('hidden',!urgent);}}
+        if(data?.references.alert_rules){const rows=alerts(model,data.references.alert_rules),urgent=rows.filter(r=>['critico','urgente'].includes(r.nivel)).length,badge=$('badge-campanita');if(badge){badge.textContent=urgent>9?'9+':String(urgent);badge.classList.toggle('hidden',!urgent);}if(rows!==bellRows){hydrateBell(rows);bellRows=rows;window.dispatchEvent(new Event('bovi:alerts-ready'));}}
         if (!data || !key || !$('offline-changes')) return;
         const signature = JSON.stringify(data.queue);
         if (queueSignature !== signature) {
@@ -953,22 +990,29 @@ function startWorkspace() {
                 await assertActor(run);
                 leader=await leadership(await workspaceStore(),run,senderId);
                 if(!leader){busy=true;return;}
+                let writeSession=false;
+                const verifySession=async()=>{
                 const verified=await leader.request(signal=>identity(signal));
                 if(verified.account_id===null)throw Object.assign(new Error('La sesión venció.'),{status:401});
                 await assertActor(run);
                 if(String(verified.account_id)!==run.accountId)throw syncError('BOVI_RUN_SUPERSEDED','La cuenta cambió.');
                 session=verified;
-                await change(working=>{const profile={...working.profile,...verified.profile};if(JSON.stringify(profile)===JSON.stringify(working.profile))return unchanged;working.profile=profile;});
+                profileCheckedAt=Date.now();writeSession=true;
+                if(JSON.stringify({...data.profile,...verified.profile})!==JSON.stringify(data.profile))await change(working=>{const profile={...working.profile,...verified.profile};if(JSON.stringify(profile)===JSON.stringify(working.profile))return unchanged;if(profile.photo_url!==working.profile.photo_url)delete profile.photoData;working.profile=profile;});
+                };
+                if(nextOperation(data)||Date.now()-profileCheckedAt>60000)await verifySession();
                 const device=data.deviceUuid;
                 renderControls();
                 const waitingForParents=new Set();
                 while (key && connected()) {
                     await leader.check();await assertActor(run);
+                    if(!nextOperation(data))break;
+                    if(!writeSession)await verifySession();
                     let sending;
                     await change(working => {
                         const op=nextOperation(working);
-                        if(!op)return;
-                        if(op.type!=='delete'&&missingParents(working,op)){waitingForParents.add(op.operation_uuid);return;}
+                        if(!op)return unchanged;
+                        if(op.type!=='delete'&&missingParents(working,op)){waitingForParents.add(op.operation_uuid);return unchanged;}
                         sending=prepareOperation(op);
                     });
                     if(!sending)break;
@@ -986,8 +1030,13 @@ function startWorkspace() {
                     const revision=vault.revision,cursor=data.cursor;
                     delta=await leader.request(signal=>api('/changes?cursor='+encodeURIComponent(cursor),null,false,signal));
                     await assertActor(run);
-                    const applied=await change(working=>{applyDelta(working,delta,run.accountId);return true;},revision);
-                    if(!applied){delta={has_more:true};continue;}
+                    let idle=false;
+                    const applied=await change(working=>{
+                        if(sameDownloadState(working,delta,run.accountId,profileMetadata(delta))&&working.lastSync&&Date.now()+vault.serverOffset-working.lastSync<60000){idle=true;return unchanged;}
+                        applyDelta(working,delta,run.accountId);if(!delta.has_more)working.lastSync=Date.now()+vault.serverOffset;return true;
+                    },revision);
+                    if(!applied&&!idle){delta={has_more:true};continue;}
+                    if(profileMetadata(delta))profileCheckedAt=Date.now();
                     if(interactiveWrites.size)continue;
                     if(delta.changes.length && /^\/(dashboard|fincas|animales|potreros|produccion|salud|finanzas|perfil|alertas|reportes|calendario|reproduccion)(\/|$)/.test(location.pathname)){
                         if(location.pathname==='/perfil'&&!localView&&!shell){hydrateProfile();continue;}
@@ -1006,7 +1055,6 @@ function startWorkspace() {
                         op.status='error';op.result={error:'La referencia dejó de estar disponible. Tus cambios se conservan.'};
                     }
                 });
-                await change(working=>{working.lastSync=Date.now()+vault.serverOffset;});
                 retry=1000;syncFailed=false;error();renderControls();
             });
         } catch(failure) {
@@ -1109,7 +1157,7 @@ function startWorkspace() {
         muted=true;
         bootPromise=(async()=>{
             await ensureWorker();
-            if(navigator.onLine){try{session=await identity();connectionLost=false;}catch{connectionLost=true;}}
+            if(navigator.onLine){try{session=await identity();profileCheckedAt=Date.now();connectionLost=false;}catch{connectionLost=true;}}
             const restored=await restore();
             if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload))await automaticDownload();
             if(restored&&connected()&&session?.workspace_enabled){

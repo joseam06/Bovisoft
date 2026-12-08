@@ -2,9 +2,12 @@ import {localDate,addDays} from './module-views';
 import {alerts} from './alerts';
 import {renderDashboardMap} from '../dashboard-map';
 import {updateSmartDashboard} from '../smart-dashboard';
+import {visualLibrary} from '../visual-libraries';
+const chartLoads=new WeakMap();
 
 function chart(canvas,labels,values,type){
-    if(!canvas||!window.Chart)return;
+    if(!canvas)return;
+    if(!window.Chart){const token={},account=document.body.dataset.boviAccount;chartLoads.set(canvas,token);visualLibrary('chart').then(()=>{if(canvas.isConnected&&chartLoads.get(canvas)===token&&document.body.dataset.boviAccount===account)chart(canvas,labels,values,type);}).catch(()=>{});return;}
     const old=Chart.getChart(canvas);
     if(old){old.data.labels=labels;old.data.datasets[0].data=values;old.update('none');return;}
     const colors=['rgba(220,38,38,.8)','rgba(59,130,246,.8)','rgba(147,51,234,.8)','rgba(234,179,8,.8)'];

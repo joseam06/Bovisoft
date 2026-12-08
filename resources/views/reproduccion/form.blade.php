@@ -20,5 +20,5 @@
 </form>
 <template data-calf-template><div data-calf class="calendar-filters border my-4"><input type="hidden" data-calf-field="record_uuid"><label>Identificador<input data-calf-field="numero" maxlength="100"></label><label>Nombre<input data-calf-field="nombre" maxlength="255"></label><label>Sexo<select data-calf-field="sexo"><option value="hembra">Hembra</option><option value="macho">Macho</option></select></label><label>Raza<input data-calf-field="raza" maxlength="100"></label><label>Peso al nacimiento (kg)<input type="number" step="0.01" min="0" max="9999.99" data-calf-field="peso_actual"></label><label>Potrero<select data-calf-field="potrero_uuid"><option value="">Sin potrero</option></select></label><button type="button" data-remove-calf class="text-red-800 underline py-3">Quitar esta cría</button></div></template>
 </section>
-@if($model)<script type="application/json" data-reproduction-initial>{!! json_encode($model,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) !!}</script>@endif
+@if($model)<script type="application/json" data-reproduction-initial>{!! json_encode(\App\Services\ReproductionReadModel::presentation($model),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) !!}</script>@endif
 @endsection

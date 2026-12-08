@@ -51,7 +51,7 @@ class Finca extends Model
 // Accessor para total de potreros
 public function getTotalPotrerosAttribute()
 {
-    return $this->potreros()->where('user_id', $this->user_id)->count();
+    return $this->attributes['authorized_potreros_count'] ?? $this->potreros()->where('user_id', $this->user_id)->count();
 }
  
 
@@ -72,7 +72,7 @@ public function getTotalPotrerosAttribute()
 
     public function getTotalAnimalesAttribute()
     {
-        return $this->animales()->where('user_id', $this->user_id)->count();
+        return $this->attributes['authorized_animales_count'] ?? $this->animales()->where('user_id', $this->user_id)->count();
     }
 
     public function tieneUbicacion()
