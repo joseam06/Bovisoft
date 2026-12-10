@@ -26,6 +26,7 @@
                 <p data-offline-field="codigo" class="text-red-100 mt-1">{{ $finca->codigo }}</p>
             </div>
         </div>
+        @can('update', $finca)
         <div class="flex gap-3">
             <button onclick="toggleEstadoFinca()" 
                     id="btn-toggle-estado"
@@ -45,6 +46,7 @@
                 </button>
             </form>
         </div>
+        @endcan
     </div>
 
     <!-- Información General -->

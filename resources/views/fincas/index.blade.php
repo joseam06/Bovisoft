@@ -13,12 +13,14 @@
                 </span>
                 Mis Fincas
             </h1>
-            <p class="text-red-100 mt-2 ml-16">Administra todas tus propiedades ganaderas</p>
+            <p class="text-red-100 mt-2 ml-16">{{ auth()->user()?->isVeterinarian() ? 'Consulta las fincas que te han asignado' : 'Administra todas tus propiedades ganaderas' }}</p>
         </div>
         <div class="flex gap-3">
+            @can('create', \App\Models\Finca::class)
             <a href="{{ route('fincas.create') }}" class="px-6 py-3 bg-white text-red-700 hover:bg-red-50 rounded-xl transition-all font-bold shadow-xl hover:shadow-2xl transform hover:-translate-y-1">
                 <i class="fa-solid fa-plus mr-2"></i>Nueva Finca
             </a>
+            @endcan
             <a href="{{ route('dashboard') }}" class="px-6 py-3 bg-white/20 hover:bg-white/30 text-white rounded-xl transition-all backdrop-blur-sm border-2 border-white/30 shadow-lg">
                 <i class="fa-solid fa-arrow-left mr-2"></i>Dashboard
             </a>
@@ -212,10 +214,12 @@
                                class="flex-1 px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl text-center">
                                 <i class="fa-solid fa-eye mr-2"></i>Ver Detalles
                             </a>
+                            @can('update', $finca)
                             <a href="{{ route('fincas.edit', $finca) }}" 
                                class="px-4 py-3 bg-white border-2 border-gray-300 hover:bg-gray-50 text-gray-700 font-bold rounded-xl transition-all shadow-lg">
                                 <i class="fa-solid fa-edit"></i>
                             </a>
+                            @endcan
                         </div>
                     </div>
 
@@ -245,11 +249,18 @@
             <div class="w-32 h-32 bg-gradient-to-br from-red-600 to-red-800 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-2xl">
                 <i class="fas fa-map-marked-alt text-white text-6xl"></i>
             </div>
+            @if(auth()->user()?->isVeterinarian())
+            <h3 class="text-2xl font-bold text-black mb-2">Todavía no tienes fincas asignadas</h3>
+            <p class="text-gray-700 mb-6">Un propietario debe invitarte y debes aceptar la invitación para trabajar en sus fincas.</p>
+            @else
             <h3 class="text-2xl font-bold text-black mb-2">No tienes fincas registradas</h3>
             <p class="text-red-500 mb-6">Comienza agregando tu primera finca al sistema</p>
+            @endif
+            @can('create', \App\Models\Finca::class)
             <a href="{{ route('fincas.create') }}" class="inline-flex items-center px-8 py-4 bg-white text-red-700 font-bold rounded-xl transition-all shadow-xl hover:shadow-2xl transform hover:-translate-y-1">
                 <i class="fas fa-plus mr-2"></i>Registrar Primera Finca
             </a>
+            @endcan
         </div>
     @endif
 </div>

@@ -10,11 +10,13 @@ use Illuminate\Support\Facades\Gate;
 
 class FincaController extends Controller
 {
+    public function __construct(private readonly \App\Services\FarmAccess $access) {}
+
     public function index()
     {
-        $fincas = Finca::delUsuario(Auth::id())->withCount([
-            'animales as authorized_animales_count'=>fn($q)=>$q->where('user_id',Auth::id()),
-            'potreros as authorized_potreros_count'=>fn($q)=>$q->where('user_id',Auth::id()),
+        $fincas = $this->access->farms(Auth::user())->withCount([
+            'animales as authorized_animales_count'=>fn($q)=>$q->whereColumn('animales.user_id','fincas.user_id'),
+            'potreros as authorized_potreros_count'=>fn($q)=>$q->whereColumn('potreros.user_id','fincas.user_id'),
         ])->orderBy('created_at', 'desc')->get();
 
         return view('fincas.index', compact('fincas'));
@@ -67,7 +69,7 @@ class FincaController extends Controller
 
     public function getFincasParaMapa()
     {
-        $fincas = Finca::delUsuario(Auth::id())->activas()->conUbicacion()->get()->map(fn ($finca) => [
+        $fincas = $this->access->farms(Auth::user())->activas()->conUbicacion()->get()->map(fn ($finca) => [
             'id' => $finca->id, 'nombre' => $finca->nombre, 'codigo' => $finca->codigo,
             'latitud' => (float) $finca->latitud, 'longitud' => (float) $finca->longitud,
             'area' => $finca->area, 'direccion' => $finca->direccion, 'total_animales' => 0,

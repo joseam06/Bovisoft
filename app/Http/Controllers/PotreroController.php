@@ -10,6 +10,12 @@ use Illuminate\Support\Facades\Gate;
 
 class PotreroController extends Controller
 {
+    public function __construct(private readonly \App\Services\FarmAccess $access) {}
+
+    private function authorized()
+    {
+        return $this->access->records(Potrero::query(), Auth::user());
+    }
     /**
      * Display a listing of the resource.
      */
@@ -21,9 +27,7 @@ class PotreroController extends Controller
             Gate::authorize('view', $finca);
         }
 
-        $query = Potrero::where('user_id', Auth::id())
-            ->whereHas('finca', fn ($query) => $query->delUsuario(Auth::id()))
-            ->with('finca');
+        $query = $this->authorized()->with('finca');
 
         // Búsqueda
         if ($request->filled('search')) {
@@ -47,15 +51,14 @@ class PotreroController extends Controller
         $potreros = $query->latest()->paginate(10);
 
         // Estadísticas
-        $base = Potrero::where('user_id', Auth::id())
-            ->whereHas('finca', fn ($query) => $query->delUsuario(Auth::id()));
+        $base = $this->authorized();
         $total = (clone $base)->count();
         $activos = (clone $base)->activos()->count();
         $en_descanso = (clone $base)->enDescanso()->count();
         $area_total = (clone $base)->sum('area');
 
         // Fincas para el filtro
-        $fincas = Finca::delUsuario(Auth::id())->orderBy('nombre')->get();
+        $fincas = $this->access->farms(Auth::user())->orderBy('nombre')->get();
 
         return view('potreros.index', compact(
             'potreros',
@@ -72,12 +75,13 @@ class PotreroController extends Controller
      */
     public function create()
     {
-        $fincas = Finca::where('user_id', Auth::id())
+        $fincas = $this->access->farms(Auth::user())
             ->where('activa', true)
             ->orderBy('nombre')
             ->get();
 
         if ($fincas->isEmpty()) {
+            if (Auth::user()->isVeterinarian()) return redirect()->route('fincas.index')->with('error', 'Necesitas una finca activa asignada para registrar potreros.');
             return redirect()->route('fincas.create')
                 ->with('error', 'Primero debes crear una finca para poder registrar potreros');
         }
@@ -103,12 +107,10 @@ class PotreroController extends Controller
     public function show(Potrero $potrero)
     {
         // Verificar permisos
-        if ($potrero->user_id !== Auth::id() || ! Finca::delUsuario(Auth::id())->whereKey($potrero->finca_id)->exists()) {
-            abort(403, 'No tienes permiso para ver este potrero');
-        }
+        $potrero = $this->authorized()->findOrFail($potrero->id);
 
         // Cargar relaciones
-        $potrero->load('finca')->load(['animales' => fn ($q) => $q->where('user_id', Auth::id())]);
+        $potrero->load('finca')->load(['animales' => fn ($q) => $q->where('user_id', $potrero->user_id)->where('finca_id', $potrero->finca_id)]);
 
         return view('potreros.show', compact('potrero'));
     }
@@ -119,11 +121,9 @@ class PotreroController extends Controller
     public function edit(Potrero $potrero)
     {
         // Verificar permisos
-        if ($potrero->user_id !== Auth::id() || ! Finca::delUsuario(Auth::id())->whereKey($potrero->finca_id)->exists()) {
-            abort(403, 'No tienes permiso para editar este potrero');
-        }
+        $potrero = $this->authorized()->findOrFail($potrero->id);
 
-        $fincas = Finca::where('user_id', Auth::id())
+        $fincas = $this->access->farms(Auth::user())->where('user_id', $potrero->user_id)
             ->orderBy('nombre')
             ->get();
 
@@ -159,7 +159,7 @@ class PotreroController extends Controller
         $potrero = $records->find($request->user(), 'potreros', $potrero->id);
         $values = $potrero->only(['nombre','area','tipo_pasto','capacidad_animales','dias_descanso','observaciones','finca_id']);
         $values['fecha_ultima_rotacion'] = $potrero->fecha_ultima_rotacion?->format('Y-m-d');
-        $records->write($request->user(), 'potreros', 'update', $request->only('estado','base_version') + $values, $potrero);
+        $potrero = $records->write($request->user(), 'potreros', 'update', $request->only('estado','base_version') + $values, $potrero);
         return response()->json(['success' => true, 'estado' => $potrero->estado, 'estado_formateado' => $potrero->estado_formateado]);
     }
 
@@ -179,7 +179,7 @@ class PotreroController extends Controller
         Gate::authorize('view', $finca);
 
         $potreros = $finca->potreros()
-            ->where('user_id', Auth::id())
+            ->where('user_id', $finca->user_id)
             ->activos()
             ->get(['id', 'nombre', 'capacidad_animales', 'animales_actuales'])
             ->map(fn ($potrero) => [

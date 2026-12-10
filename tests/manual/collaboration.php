@@ -16,6 +16,18 @@ if (PHP_SAPI === 'cli') {
         $user->forceFill(['email_verified_at' => now(), 'account_role' => $type === 'owner' ? 'propietario' : null,
             'google_id' => $type === 'owner' ? null : 'test-google-role-'.bin2hex(random_bytes(8))])->save();
     }
+    foreach (['vet'=> 'veterinario', 'other-owner'=> 'propietario'] as $name=>$role) {
+        if (App\Models\User::where('email', $name.'@example.test')->exists()) continue;
+        $user=new App\Models\User(['name'=>'Prueba ficticia '.$name, 'email'=>$name.'@example.test', 'password'=>getenv('BOVISOFT_BROWSER_TEST_PASSWORD')]);
+        $user->forceFill(['account_role'=>$role, 'role_selected_at'=>now(), 'email_verified_at'=>now()])->save();
+    }
+    $owner=App\Models\User::where('email','owner@example.test')->firstOrFail();
+    $other=App\Models\User::where('email','other-owner@example.test')->firstOrFail();
+    $vet=App\Models\User::where('email','vet@example.test')->firstOrFail();
+    foreach ([[$owner,'COL-UI-A',true],[$owner,'COL-UI-PRIVADA',false],[$other,'COL-UI-B',true]] as [$person,$code,$shared]) {
+        $farm=App\Models\Finca::firstOrCreate(['codigo'=>$code],['user_id'=>$person->id,'nombre'=>$code,'activa'=>true,'latitud'=>4.5,'longitud'=>-74]);
+        if ($shared) app(App\Services\FarmAccess::class)->grant($person,$vet,$farm->id);
+    }
     echo "Fixture ficticio de colaboración preparado. Correo de pruebas, sin envíos reales.\n";
     exit;
 }

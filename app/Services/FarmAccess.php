@@ -8,6 +8,7 @@ use App\Models\Finca;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /** Explicit SQL authorization; never depends on global Auth or changes the actor. */
@@ -56,6 +57,44 @@ class FarmAccess
                 ->whereColumn('authorized_farm.id', $table.'.'.$farmColumn)
                 ->whereColumn('authorized_farm.user_id', $table.'.user_id');
         });
+    }
+
+    /** Check references before invoking an owner-scoped domain service. */
+    public function authorizeReferences(User $actor, Finca $farm, array $input, ?\Illuminate\Database\Eloquent\Model $record): array
+    {
+        foreach (['animal' => \App\Models\Animal::class, 'potrero' => \App\Models\Potrero::class,
+            'salud' => \App\Models\Salud::class, 'madre' => \App\Models\Animal::class, 'padre' => \App\Models\Animal::class] as $name => $class) {
+            $idField = $name.'_id'; $uuidField = $name.'_uuid';
+            Validator::make($input, [$idField => 'sometimes|nullable|integer|min:1', $uuidField => 'sometimes|nullable|uuid'])->validate();
+            if (empty($input[$idField]) && empty($input[$uuidField])) continue;
+            $query = $class::query();
+            if (! empty($input[$uuidField])) $query->where('client_uuid', strtolower($input[$uuidField]));
+            else $query->whereKey($input[$idField]);
+            // Historical records retain their original association even after an
+            // animal moves. Only that exact reference is exempt; no fresh details
+            // from the animal's new, unassigned farm are returned by this method.
+            $originalId = $record?->getAttribute($idField);
+            $original = $originalId && (int) $record->finca_id === (int) $farm->id;
+            $related = $original
+                ? (clone $query)->whereKey($originalId)->where('user_id', $farm->user_id)->first()
+                : null;
+            $related ??= $this->records($query, $actor)->where($query->getModel()->qualifyColumn('user_id'), $farm->user_id)->lockForUpdate()->firstOrFail();
+            if (! empty($input[$idField]) && (int) $input[$idField] !== (int) $related->id) {
+                throw ValidationException::withMessages([$idField => 'La referencia no coincide con el registro seleccionado.']);
+            }
+            $input[$idField] = $related->id;
+        }
+        // Births create calves inside the domain service. Their paddock UUIDs
+        // must be checked here too, before any writes or owner-only lookups.
+        if (isset($input['crias']) && is_array($input['crias'])) {
+            foreach ($input['crias'] as $child) {
+                if (! is_array($child) || empty($child['potrero_uuid'])) continue;
+                Validator::make($child, ['potrero_uuid' => 'required|uuid'])->validate();
+                $this->records(\App\Models\Potrero::query(), $actor)->where('finca_id', $farm->id)
+                    ->where('client_uuid', strtolower($child['potrero_uuid']))->lockForUpdate()->firstOrFail();
+            }
+        }
+        return $input;
     }
 
     /** Internal boundary: callers must first validate an accepted verified invitation. */

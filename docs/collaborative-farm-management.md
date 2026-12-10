@@ -50,7 +50,11 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Continuar fase 3: adaptar los consumidores actuales a `FarmAccess`; el servicio todavía no sustituye los alcances individuales de los módulos. Las cuentas veterinarias se pueden registrar, pero no hay invitaciones públicas ni acceso operativo compartido habilitado todavía. La creación/configuración de fincas está denegada en el servicio y la política para veterinarios. No presentar esta rama como lista para desplegar.
+Continuar fase 3 después del componente validado Fincas/Animales/Potreros. Ya existe la frontera actor/propietario en `WorkspaceRecords`, pero faltan los consumidores de Salud, Producción, Finanzas, Calendario, Reproducción, Dashboard, Alertas, Reportes y búsqueda, y las APIs de descarga/envío. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
+
+Pasos inmediatos: (1) adaptar consultas y relaciones de los módulos restantes sin ampliar acceso a otras fincas del mismo propietario; (2) en historial con animal trasladado, autorizar el registro por su finca original sin exponer la ficha actual de la finca no asignada; (3) dirigir formularios que todavía llaman servicios directamente (p. ej. `ProduccionController`) a la frontera central; (4) unificar autorización de UUID/snapshots/cambios/recibos antes de habilitar la preparación veterinaria. Después continuar fases 4–11. Las pruebas ya satisfactorias de los componentes sin nuevos cambios no se repiten.
+
+**Estado temporal explícito:** la preparación offline automática continúa íntegra para propietarios; no se habilita aún para veterinarios en `/offline/session`. El protocolo actual solo descarga propiedad individual y proyectaría una lista vacía sobre las vistas compartidas SSR. La fase 9 debe habilitarlo únicamente después de adaptar manifiestos, cursores, revalidación de snapshots, revocaciones y bloqueo conservando pendientes. No hay límite temporal ni botón nuevo. Esta restricción de una integración en curso no es el resultado final solicitado.
 
 ### Evidencia de fase 1
 
@@ -71,6 +75,17 @@ Registro convencional con selección explícita obligatoria y validación enum. 
 - Chromium: registro con toque, bloqueo hasta verificar correo, selección inicial (identidad Google ficticia preparada localmente; OAuth validado con mock en PHPUnit), prohibición de crear finca como veterinario. Anchos 390/768/1440 sin desbordamiento horizontal ni errores JavaScript; capturas revisadas. No son dispositivos físicos ni autenticación Google real.
 - `npm run build` satisfactorio, sin dependencias nuevas; recursos compilados permanecen excluidos según las reglas existentes. Detector visual solo señaló tipografía/degradado ya presentes en el registro original, conservados por identidad visual.
 - Reproducción UI: `tests/manual/collaboration.php prepare`, contraseña ficticia mediante `BOVISOFT_BROWSER_TEST_PASSWORD`, servidor `php -S 127.0.0.1:8112 -t public tests/manual/collaboration.php`, script `tests/browser/account_roles.py`. Fixture SQLite separado por worktree; transporte de notificaciones fake. El script de navegador consume una selección inicial: para otra ejecución utilizar una cuenta pendiente nueva, sin alterar roles ya confirmados.
+
+### Evidencia de fase 3, primer componente (parcial)
+
+- `WorkspaceRecords::find/write` separa autorización del actor y propietario canónico. Para veterinarios, exige finca asignada, revalida membresía bajo bloqueo dentro de la transacción y valida referencias por ID/UUID (incluidas crías/potreros) antes de reutilizar los servicios existentes. No cambia `Auth`, `user_id`, UUID ni versiones. Traslados entre propietarios se rechazan, no reasignan propiedad implícitamente. El perfil conserva su ámbito individual.
+- Fincas: lista, detalles, mapa, estadísticas por propietario canónico y controles de configuración solo para propietario en política, controlador, servicio y Blade. Estado vacío para veterinarios sin asignaciones.
+- Animales: lista/filtros/detalle/alta/edición/borrado recuperable por finca asignada; historial sanitario y reproductivo se restringe a fincas autorizadas; genealogía no muestra padres de fincas no asignadas. Las relaciones de potreros se reautorizan al cargarlas, incluso ante datos antiguos inconsistentes.
+- Potreros: consultas, disponibilidad, animales asociados, formularios y estado por membresía. La respuesta del cambio de estado usa el modelo confirmado, no la instancia anterior.
+- PostgreSQL: grupo focalizado de 39 pruebas (Fincas, paginación de Animales, Workspace y venta legítima incluidos). 38 pasaron inicialmente; la restante falló por un selector de prueba que confundía una cadena JavaScript con un botón visible. Se corrigió la aserción, no los permisos. Reejecución de esa comprobación y nuevo recorrido Potreros: 2 pruebas, 46 aserciones satisfactorias. Pruebas adicionales: movimientos/historial (1/10) y referencia de potrero inconsistente sin filtración (1/6), satisfactorias.
+- MariaDB 10.4.28: 5 escenarios colaborativos, 78 aserciones satisfactorias (antes de añadir la comprobación específica de relación inconsistente, validada en PostgreSQL).
+- Chromium: veterinario con dos fincas de propietarios distintos, sin ver la tercera privada; alta y corrección desde formularios habituales con toque; anchos 390/768/1440 sin desbordamiento ni errores JS. `tests/browser/collaborative_operations.py`; evidencia temporal `bovisoft-collaborative-evidence` fuera de Git. No se ha validado todavía el recorrido offline colaborativo.
+- No se han desarrollado todavía panel, invitaciones públicas, auditoría, papelera administrable, fotografías de animales ni rediseño de perfil. El `SoftDeletes` existente no equivale a una papelera con restauración y purga seguras.
 
 ## Publicación y límites
 

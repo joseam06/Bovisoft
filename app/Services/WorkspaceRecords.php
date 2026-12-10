@@ -20,6 +20,21 @@ class WorkspaceRecords
 
     public function find(User $user, string $module, int|string $key, bool $uuid = false, bool $trashed = false): Model
     {
+        if ($user->isOwner() || $module === 'perfil') return $this->findOwned($user, $module, $key, $uuid, $trashed);
+        $access = app(FarmAccess::class);
+        if ($module === 'fincas') {
+            return $access->farms($user)->where($uuid ? 'client_uuid' : 'id', $key)->lockForUpdate()->firstOrFail();
+        }
+        $class = WorkspaceModules::MODELS[$module] ?? throw new \InvalidArgumentException('Módulo no disponible.');
+        $query = $class::query();
+        if ($trashed) $query->withTrashed();
+        $record = $access->records($query, $user)->where($uuid ? 'client_uuid' : 'id', $key)->firstOrFail();
+        // Domain services retain canonical ownership; never log in as this user.
+        return $this->findOwned(User::findOrFail($record->user_id), $module, $key, $uuid, $trashed);
+    }
+
+    private function findOwned(User $user, string $module, int|string $key, bool $uuid = false, bool $trashed = false): Model
+    {
         $class = WorkspaceModules::MODELS[$module] ?? throw new \InvalidArgumentException('Módulo no disponible.');
         $query = $class::query();
         if (in_array($module,['ingresos','egresos'],true)) $query=FinancialService::authorized($class,$user->id);
@@ -48,6 +63,23 @@ class WorkspaceRecords
     public function write(User $user, string $module, string $type, array $input, ?Model $record = null, ?string $uuid = null): Model
     {
         abort_if($module === 'fincas' && ! $user->isOwner(), 404);
+        if ($user->isOwner() || $module === 'perfil') return $this->writeOwned($user, $module, $type, $input, $record, $uuid);
+        return DB::transaction(function () use ($user, $module, $type, $input, $record, $uuid) {
+            $access = app(FarmAccess::class);
+            if ($record) $record = $this->find($user, $module, $record->id);
+            Validator::make($input, ['finca_id' => 'sometimes|required|integer|min:1'])->validate();
+            $farmId = $input['finca_id'] ?? $record?->finca_id;
+            $farm = $access->authorize($user, (int) $farmId, lock: true);
+            if ($record && (int) $record->user_id !== (int) $farm->user_id) {
+                throw ValidationException::withMessages(['finca_id' => 'El traslado entre propietarios requiere un proceso específico. La propiedad del registro se conserva.']);
+            }
+            $input = $access->authorizeReferences($user, $farm, $input, $record);
+            return $this->writeOwned(User::findOrFail($farm->user_id), $module, $type, $input, $record, $uuid);
+        }, 5);
+    }
+
+    private function writeOwned(User $user, string $module, string $type, array $input, ?Model $record = null, ?string $uuid = null): Model
+    {
         return $this->journal->transaction($user->id, function () use ($user, $module, $type, $input, $record, $uuid) {
             if ($record) {
                 $record = $this->find($user, $module, $record->id);

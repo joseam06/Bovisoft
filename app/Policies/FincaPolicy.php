@@ -14,23 +14,24 @@ class FincaPolicy
     }
     public function view(User $user, Finca $finca): Response
     {
-        return $user->isOwner() && (string) $user->getAuthIdentifier() === (string) $finca->user_id
+        return app(\App\Services\FarmAccess::class)->owns($user, $finca)
+            || app(\App\Services\FarmAccess::class)->farms($user)->whereKey($finca->id)->exists()
             ? Response::allow()
             : Response::denyAsNotFound();
     }
 
     public function update(User $user, Finca $finca): Response
     {
-        return $this->view($user, $finca);
+        return app(\App\Services\FarmAccess::class)->owns($user, $finca) ? Response::allow() : Response::denyAsNotFound();
     }
 
     public function delete(User $user, Finca $finca): Response
     {
-        return $this->view($user, $finca);
+        return $this->update($user, $finca);
     }
 
     public function toggleEstado(User $user, Finca $finca): Response
     {
-        return $this->view($user, $finca);
+        return $this->update($user, $finca);
     }
 }

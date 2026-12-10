@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Gate;
 
 class AnimalController extends Controller
 {
+    public function __construct(private readonly \App\Services\FarmAccess $access) {}
+
     public function index(Request $request)
     {
         $filters=$request->validate(['q'=>'nullable|string|max:150','tipo'=>'nullable|in:vaca,toro,ternero,novilla','finca_id'=>'nullable|integer|min:1']);
@@ -20,21 +22,26 @@ class AnimalController extends Controller
         if(!empty($filters['q'])){$term='%'.str_replace(['!','%','_'],['!!','!%','!_'],mb_strtolower($filters['q'])).'%';$query->where(fn($q)=>$q->whereRaw("LOWER(nombre) LIKE ? ESCAPE '!'",[$term])->orWhereRaw("LOWER(codigo) LIKE ? ESCAPE '!'",[$term]));}
         if(!empty($filters['tipo']))$query->where('tipo',$filters['tipo']);
         if(!empty($filters['finca_id']))$query->where('finca_id',$filters['finca_id']);
-        $pagination=$query->with(['finca:id,nombre','potrero:id,nombre'])->orderByDesc('created_at')->orderByDesc('id')->paginate(50)->withQueryString();
+        $pagination=$query->with(['finca:id,nombre','potrero'=>fn($q)=>$this->authorizedPaddocks($q)])->orderByDesc('created_at')->orderByDesc('id')->paginate(50)->withQueryString();
         $animales=$pagination->getCollection();
-        $filterFarms=Finca::delUsuario(Auth::id())->whereHas('animales',fn($q)=>$q->where('user_id',Auth::id()))->orderBy('nombre')->get(['id','nombre']);
+        $filterFarms=$this->access->farms(Auth::user())->whereHas('animales',fn($q)=>$q->whereColumn('animales.user_id','fincas.user_id'))->orderBy('nombre')->get(['id','nombre']);
         return view('fincas.animales.index', compact('animales','pagination','animalStats','filterFarms'));
     }
 
     private function authorized()
     {
-        return Animal::where('user_id', Auth::id())->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()));
+        return $this->access->records(Animal::query(), Auth::user());
+    }
+
+    private function authorizedPaddocks($query): void
+    {
+        $query->select(['id', 'nombre'])->whereIn('id', $this->access->records(\App\Models\Potrero::query(), Auth::user())->select('potreros.id'));
     }
 
     public function create()
     {
         $codigo = Animal::generarCodigo();
-        $fincas = Finca::delUsuario(Auth::id())->activas()->orderBy('nombre')->get();
+        $fincas = $this->access->farms(Auth::user())->activas()->orderBy('nombre')->get();
         $tipos = Animal::getTipos();
         $razas = Animal::getRazas();
 
@@ -50,10 +57,10 @@ class AnimalController extends Controller
 
     public function show(int $id)
     {
-        $animal = $this->authorized()->with(['finca', 'potrero', 'user'])->findOrFail($id);
-        $ultimosSanitarios = $animal->salud()->where('user_id', Auth::id())->orderBy('fecha_aplicacion', 'desc')->take(5)->get();
+        $animal = $this->authorized()->with(['finca', 'potrero' => fn ($q) => $this->authorizedPaddocks($q)])->findOrFail($id);
+        $ultimosSanitarios = $this->access->records(\App\Models\Salud::query(), Auth::user())->where('animal_id', $animal->id)->orderBy('fecha_aplicacion', 'desc')->take(5)->get();
 
-        $reproductive=\Illuminate\Support\Facades\Schema::hasTable('reproducciones')?\App\Models\Reproduccion::where('user_id',Auth::id())->withAuthorizedParents(Auth::id())->where('animal_id',$animal->id)->orderBy('fecha')->orderBy('id')->get():collect();
+        $reproductive=\Illuminate\Support\Facades\Schema::hasTable('reproducciones')?$this->access->records(\App\Models\Reproduccion::query(),Auth::user())->withAuthorizedParents($animal->user_id)->where('animal_id',$animal->id)->orderBy('fecha')->orderBy('id')->get():collect();
         $reproductionState=\App\Services\ReproductionCycle::summarize($reproductive);
         $genealogy=[];foreach(['madre','padre'] as $parent){$genealogy[$parent]=empty($animal->{$parent.'_id'})?null:$this->authorized()->find($animal->{$parent.'_id'});}
         return view('fincas.animales.show', compact('animal', 'ultimosSanitarios','reproductionState','genealogy'));
@@ -62,7 +69,7 @@ class AnimalController extends Controller
     public function edit(int $id)
     {
         $animal = $this->authorized()->findOrFail($id);
-        $fincas = Finca::delUsuario(Auth::id())->where(fn ($q) => $q->activas()->orWhere('id', $animal->finca_id))->orderBy('nombre')->get();
+        $fincas = $this->access->farms(Auth::user())->where('user_id', $animal->user_id)->where(fn ($q) => $q->activas()->orWhere('id', $animal->finca_id))->orderBy('nombre')->get();
         $tipos = Animal::getTipos();
         $razas = Animal::getRazas();
 
