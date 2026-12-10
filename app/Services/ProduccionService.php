@@ -22,6 +22,10 @@ class ProduccionService
 
     public function animalesElegibles(User $user): Builder
     {
+        if ($user->isVeterinarian()) {
+            return app(FarmAccess::class)->records(Animal::query(), $user)->where('estado', 'activo')
+                ->whereIn('tipo', self::TIPOS_PRODUCTIVOS)->whereHas('finca', fn ($q) => $q->activas());
+        }
         return Animal::where('user_id', $user->id)
             ->where('estado', 'activo')
             ->whereIn('tipo', self::TIPOS_PRODUCTIVOS)
@@ -30,6 +34,12 @@ class ProduccionService
 
     public function findForUser(User $user, int $id): Produccion
     {
+        if ($user->isVeterinarian()) {
+            $record = app(WorkspaceRecords::class)->find($user, 'produccion', $id);
+            $record->load('finca');
+            app(FarmReadProjection::class)->animals(collect([$record]), $user);
+            return $record;
+        }
         return Produccion::autorizadasPara($user->id)->with(['animal', 'finca'])->findOrFail($id);
     }
 

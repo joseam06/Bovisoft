@@ -58,8 +58,16 @@ class Produccion extends Model
         return $query->where('user_id', auth()->id());
     }
 
-    public function scopeAutorizadasPara(Builder $query, int $userId): Builder
+    public function scopeAutorizadasPara(Builder $query, int|User $userId): Builder
     {
+        if ($userId instanceof User) {
+            if ($userId->isVeterinarian()) {
+                return app(\App\Services\FarmAccess::class)->records($query, $userId)
+                    ->whereHas('animal', fn ($animal) => $animal->whereColumn('animales.user_id', 'producciones.user_id'));
+            }
+            if (! $userId->isOwner()) return $query->whereRaw('1 = 0');
+            $userId = $userId->id;
+        }
         return $query->where('producciones.user_id', $userId)
             ->whereHas('animal', fn ($animal) => $animal->where('user_id', $userId))
             ->whereHas('finca', fn ($finca) => $finca->delUsuario($userId));

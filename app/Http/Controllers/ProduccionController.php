@@ -16,7 +16,7 @@ class ProduccionController extends Controller
 
     public function index(Request $request, ProduccionService $service)
     {
-        $userId = Auth::id();
+        $userId = Auth::user();
         $hoy = Carbon::today();
 
         // Estadísticas globales
@@ -79,7 +79,9 @@ class ProduccionController extends Controller
             ->paginate(15)
             ->appends($request->query());
 
-        $fincas = Finca::where('user_id', $userId)->orderBy('nombre')->get();
+        $fincas = app(\App\Services\FarmAccess::class)->farms($request->user())->orderBy('nombre')->get();
+        app(\App\Services\FarmReadProjection::class)->animals($registros->getCollection(), $request->user());
+        app(\App\Services\FarmReadProjection::class)->animals($topAnimales, $request->user());
         $animales = $service->animalesElegibles($request->user())
             ->with('finca')
             ->orderBy('nombre')
@@ -99,7 +101,7 @@ class ProduccionController extends Controller
 
     public function create(Request $request, ProduccionService $service)
     {
-        $fincas = Finca::where('user_id', Auth::id())
+        $fincas = app(\App\Services\FarmAccess::class)->farms($request->user())
             ->where('activa', true)
             ->orderBy('nombre')
             ->get();
@@ -126,7 +128,7 @@ class ProduccionController extends Controller
 
     public function store(Request $request, ProduccionService $service)
     {
-        $registro = $service->create($request->user(), $request->all());
+        $registro = app(\App\Services\WorkspaceRecords::class)->write($request->user(), 'produccion', 'create', $request->all());
 
         return redirect()->route('produccion.index')
             ->with('success', 'Producción '.$registro->codigo.' registrada exitosamente.');
@@ -140,7 +142,7 @@ class ProduccionController extends Controller
 
         // Registros del mismo animal en el mismo mes para comparar
         $historialAnimal = Produccion::where('animal_id', $registro->animal_id)
-            ->autorizadasPara(Auth::id())
+            ->autorizadasPara(Auth::user())
             ->where('id', '!=', $id)
             ->orderBy('fecha', 'desc')
             ->limit(10)
@@ -168,7 +170,8 @@ class ProduccionController extends Controller
 
     public function update(Request $request, int $id, ProduccionService $service)
     {
-        $registro = $service->update($request->user(), $id, $request->all());
+        $record = app(\App\Services\WorkspaceRecords::class)->find($request->user(), 'produccion', $id);
+        $registro = app(\App\Services\WorkspaceRecords::class)->write($request->user(), 'produccion', 'update', $request->all(), $record);
 
         return redirect()->route('produccion.show', $registro->id)
             ->with('success', 'Registro de producción actualizado exitosamente.');
@@ -178,7 +181,8 @@ class ProduccionController extends Controller
 
     public function destroy(Request $request, int $id, ProduccionService $service)
     {
-        $service->delete($request->user(), $id, $request->all());
+        $record = app(\App\Services\WorkspaceRecords::class)->find($request->user(), 'produccion', $id);
+        app(\App\Services\WorkspaceRecords::class)->write($request->user(), 'produccion', 'delete', $request->all(), $record);
 
         return redirect()->route('produccion.index')
             ->with('success', 'Registro eliminado exitosamente.');
@@ -188,7 +192,7 @@ class ProduccionController extends Controller
 
     public function apiChart(Request $request)
     {
-        $userId = Auth::id();
+        $userId = Auth::user();
         $rango = $request->get('rango', '7dias');
         $hoy = Carbon::today();
 
@@ -239,16 +243,16 @@ class ProduccionController extends Controller
 
     public function porAnimal(int $animalId)
     {
-        $animal = Animal::where('user_id', Auth::id())->findOrFail($animalId);
+        $animal = app(\App\Services\FarmAccess::class)->records(Animal::query(), Auth::user())->findOrFail($animalId);
 
         $registros = Produccion::where('animal_id', $animalId)
-            ->autorizadasPara(Auth::id())
+            ->autorizadasPara(Auth::user())
             ->orderBy('fecha', 'desc')
             ->paginate(15);
 
-        $totalAnimal = (float) Produccion::where('animal_id', $animalId)->autorizadasPara(Auth::id())->sum('litros');
-        $promedioAnimal = (float) Produccion::where('animal_id', $animalId)->autorizadasPara(Auth::id())->avg('litros');
-        $totalRegistros = Produccion::where('animal_id', $animalId)->autorizadasPara(Auth::id())->count();
+        $totalAnimal = (float) Produccion::where('animal_id', $animalId)->autorizadasPara(Auth::user())->sum('litros');
+        $promedioAnimal = (float) Produccion::where('animal_id', $animalId)->autorizadasPara(Auth::user())->avg('litros');
+        $totalRegistros = Produccion::where('animal_id', $animalId)->autorizadasPara(Auth::user())->count();
 
         return view('produccion.por_animal', compact(
             'animal', 'registros', 'totalAnimal', 'promedioAnimal', 'totalRegistros'

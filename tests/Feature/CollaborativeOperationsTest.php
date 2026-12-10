@@ -185,4 +185,35 @@ class CollaborativeOperationsTest extends FincasTestCase
         $this->get('/animales')->assertOk()->assertSee('ANIMAL-AUTORIZADO')->assertDontSee('POTRERO-PRIVADO-OCULTO');
         $this->get('/animales/'.$cow->id)->assertOk()->assertSee('ANIMAL-AUTORIZADO')->assertDontSee('POTRERO-PRIVADO-OCULTO');
     }
+
+    public function test_production_native_forms_and_historical_views_preserve_access_and_privacy(): void
+    {
+        $records=app(WorkspaceRecords::class);
+        $cow=$this->animal($this->farm,'LECHERA-COMPARTIDA');
+        $secret=$this->animal($this->hidden,'LECHERA-PRIVADA');
+        $milk=['animal_id'=>$cow->id,'finca_id'=>$this->farm->id,'fecha'=>today()->toDateString(),'sesion'=>'manana','litros'=>'10.25'];
+        $hidden=$records->write($this->owner,'produccion','create',array_replace($milk,['animal_id'=>$secret->id,'finca_id'=>$this->hidden->id,'observaciones'=>'PRODUCCION-RESERVADA']));
+        $this->login($this->vet);
+        $this->get('/produccion/create')->assertOk()->assertSee('LECHERA-COMPARTIDA')->assertDontSee('LECHERA-PRIVADA');
+        $this->post('/produccion',$milk)->assertRedirect(route('produccion.index'));
+        $record=\App\Models\Produccion::where('animal_id',$cow->id)->sole();
+        $this->assertSame($this->owner->id,$record->user_id);
+        $this->get('/produccion')->assertOk()->assertSee('LECHERA-COMPARTIDA')->assertDontSee('PRODUCCION-RESERVADA');
+        $this->get('/produccion/'.$hidden->id)->assertNotFound();
+        $this->getJson('/api/produccion/chart')->assertOk();
+        $move=$this->animalData($this->hidden); $move['nombre']='NOMBRE-PRIVADO-TRASLADO';
+        $records->write($this->owner,'animales','update',$move+['base_version'=>1],$cow);
+        $this->get('/produccion')->assertOk()->assertSee('Animal fuera de tus fincas asignadas')->assertDontSee('NOMBRE-PRIVADO-TRASLADO');
+        $this->get('/produccion/'.$record->id)->assertOk()->assertSee('Conservas el historial')->assertDontSee('NOMBRE-PRIVADO-TRASLADO')->assertDontSee('Ver ficha del animal');
+        $this->get('/produccion/'.$record->id.'/edit')->assertOk()->assertSee('Animal fuera de tus fincas asignadas')->assertDontSee('NOMBRE-PRIVADO-TRASLADO');
+        $this->put('/produccion/'.$record->id,array_replace($milk,['litros'=>'13.00','base_version'=>1]))->assertRedirect(route('produccion.show',$record));
+        $this->assertSame('13.00',$record->fresh()->litros);
+        $this->assertSame($this->farm->id,$record->fresh()->finca_id);
+        $this->assertSame($cow->id,$record->fresh()->animal_id);
+        $before=$record->fresh()->getRawOriginal();
+        $this->put('/produccion/'.$record->id,array_replace($milk,['fecha'=>today()->subDay()->toDateString(),'base_version'=>2]))->assertSessionHasErrors('fecha');
+        $this->assertSame($before,$record->fresh()->getRawOriginal());
+        $this->delete('/produccion/'.$record->id,['base_version'=>2])->assertRedirect(route('produccion.index'));
+        $this->assertSoftDeleted($record);
+    }
 }

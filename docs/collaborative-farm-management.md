@@ -50,7 +50,7 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Continuar fase 3 después del componente validado Fincas/Animales/Potreros. Ya existe la frontera actor/propietario en `WorkspaceRecords`, pero faltan los consumidores de Salud, Producción, Finanzas, Calendario, Reproducción, Dashboard, Alertas, Reportes y búsqueda, y las APIs de descarga/envío. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
+Continuar fase 3 después de los componentes validados Fincas/Animales/Potreros/Producción. Ya existe la frontera actor/propietario en `WorkspaceRecords`, pero faltan los consumidores de Salud, Finanzas, Calendario, Reproducción, Dashboard, Alertas, Reportes y búsqueda, y las APIs de descarga/envío. Salud está en desarrollo local, pendiente de pruebas y commit separado. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
 
 Pasos inmediatos: (1) adaptar consultas y relaciones de los módulos restantes sin ampliar acceso a otras fincas del mismo propietario; (2) en historial con animal trasladado, autorizar el registro por su finca original sin exponer la ficha actual de la finca no asignada; (3) dirigir formularios que todavía llaman servicios directamente (p. ej. `ProduccionController`) a la frontera central; (4) unificar autorización de UUID/snapshots/cambios/recibos antes de habilitar la preparación veterinaria. Después continuar fases 4–11. Las pruebas ya satisfactorias de los componentes sin nuevos cambios no se repiten.
 
@@ -86,6 +86,17 @@ Registro convencional con selección explícita obligatoria y validación enum. 
 - MariaDB 10.4.28: 5 escenarios colaborativos, 78 aserciones satisfactorias (antes de añadir la comprobación específica de relación inconsistente, validada en PostgreSQL).
 - Chromium: veterinario con dos fincas de propietarios distintos, sin ver la tercera privada; alta y corrección desde formularios habituales con toque; anchos 390/768/1440 sin desbordamiento ni errores JS. `tests/browser/collaborative_operations.py`; evidencia temporal `bovisoft-collaborative-evidence` fuera de Git. No se ha validado todavía el recorrido offline colaborativo.
 - No se han desarrollado todavía panel, invitaciones públicas, auditoría, papelera administrable, fotografías de animales ni rediseño de perfil. El `SoftDeletes` existente no equivale a una papelera con restauración y purga seguras.
+
+### Evidencia de fase 3, Producción
+
+Consultas, indicadores, gráficas, formularios y escrituras normales de Producción usan la finca autorizada y la frontera común de Workspace, reutilizando `ProduccionService`. El scope admite el actor explícito sin cambiar el contrato anterior por ID del propietario usado en servicios internos y sincronización existente.
+
+`FarmReadProjection` reautoriza animales en lote antes de presentar el historial veterinario. Si un animal ya está fuera de las fincas asignadas, se conserva el evento original y se muestra una referencia histórica sin datos actuales ni enlaces a su ficha. Es una proyección de solo lectura: no modifica registros ni inventa atributos históricos. Las correcciones de litros conservan finca y animal originales; la fecha de un animal trasladado mantiene la validación existente.
+
+- PostgreSQL: `ProduccionTest` y nuevo recorrido nativo/histórico, 43 pruebas / 278 aserciones satisfactorias.
+- MariaDB 10.4.28: recorrido nativo/histórico, 1 prueba / 32 aserciones satisfactorias.
+- Chromium a 390 px: alta y corrección nativas con toque, valor confirmado conservando dos decimales en edición y presentación habitual redondeada en la tarjeta, sin errores JS. El primer intento del ejecutor esperaba dos decimales también en una tarjeta que históricamente muestra uno; se corrigió la expectativa sin cambiar el diseño ni la precisión almacenada.
+- Sin nuevas migraciones, dependencias ni ampliación del protocolo offline veterinario en este componente.
 
 ## Publicación y límites
 

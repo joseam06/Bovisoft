@@ -57,10 +57,14 @@
                 <div>
                     <dt class="text-gray-500 font-medium">Animal</dt>
                     <dd class="mt-0.5">
+                        @if($registro->animal?->historical_reference)
+                        <span class="font-bold text-gray-700">{{ $registro->animal->nombre }}</span>
+                        @else
                         <a href="{{ route('animales.show', $registro->animal) }}" class="font-bold text-red-600 hover:underline">
                             <span data-offline-owner="produccion" data-offline-field="animal_nombre">{{ $registro->animal->nombre ?? $registro->animal->codigo ?? '—' }}</span>
                         </a>
                         <span class="text-xs text-gray-500 ml-1">(<span data-offline-owner="produccion" data-offline-field="animal_nombre">{{ ucfirst($registro->animal->tipo ?? '') }}</span>)</span>
+                        @endif
                     </dd>
                 </div>
                 <div>
@@ -125,6 +129,9 @@
                     <i class="fa-solid fa-bolt text-red-600"></i> Acciones rápidas
                 </h3>
                 <div class="space-y-2">
+                    @if($registro->animal?->historical_reference)
+                    <p class="text-sm text-gray-700">Conservas el historial de esta finca. La ficha actual del animal pertenece a una finca que no tienes asignada.</p>
+                    @else
                     <a href="{{ route('produccion.create', ['animal_id' => $registro->animal_id]) }}"
                         class="flex items-center gap-3 w-full px-4 py-3 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-bold rounded-xl transition-all text-sm shadow-lg">
                         <i class="fa-solid fa-plus w-4 text-center"></i> Nuevo registro para este animal
@@ -137,6 +144,7 @@
                         class="flex items-center gap-3 w-full px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition-all text-sm">
                         <i class="fa-solid fa-cow w-4 text-center"></i> Ver ficha del animal
                     </a>
+                    @endif
                 </div>
             </div>
         </div>
