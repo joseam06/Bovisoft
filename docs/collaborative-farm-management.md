@@ -1,0 +1,57 @@
+# Gestión colaborativa de fincas
+
+## Punto de partida y estado
+
+Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, worktree `../Bovisoft-collaborative`, desde `origin/main` `f3fda416c554b9fd74274b4ca10ac1eca8e0a9d5`. Incluye `4f39d18` y las optimizaciones anteriores. Los otros worktrees y sus modificaciones se conservan.
+
+| Fase | Estado |
+|---|---|
+| 0 · Arquitectura y aislamiento del trabajo | Completa |
+| 1 · Roles y membresías | Pendiente |
+| 2 · Registro y selección inicial | Pendiente |
+| 3 · Autorización transversal | Pendiente |
+| 4 · Administración e invitaciones | Pendiente |
+| 5 · Auditoría y reversión | Pendiente |
+| 6 · Papelera y restauración | Pendiente |
+| 7 · Fotografías de animales | Pendiente |
+| 8 · Mi perfil | Pendiente |
+| 9 · Colaboración offline | Pendiente |
+| 10 · Validación integrada y actualización | Pendiente |
+| 11 · Cierre y publicación | En ejecución incremental |
+
+## Arquitectura de implementación
+
+- **Identidad:** `users.id` y todos los `user_id` existentes conservan su significado. Solo dos roles, `propietario` y `veterinario`. Los usuarios anteriores reciben propietario; selección inicial confirmada e inmutable en el servidor. Google requiere completar la selección antes de las rutas operativas. No se infiere propiedad por el rol.
+- **Membresía:** una relación única finca/veterinario con estado activo, suspendido o revocado, actor que concede y revisión. La invitación es un agregado independiente con fincas propias, token hash, vencimiento y resolución única por destinatario verificado; no concede acceso antes de aceptación. Revocar una finca no afecta otras.
+- **Autorización:** un servicio central `FarmAccess` compone consultas SQL por propiedad o membresía vigente, comprueba las referencias relacionadas y separa operar de configurar la finca. No se utilizará un alcance global implícito dependiente de `Auth` ni se sustituirá al usuario autenticado por el propietario. Adaptación explícita de controladores, proyecciones, servicios, relaciones, búsquedas y endpoints offline. El propietario canónico de un registro nunca cambia al editarlo un veterinario.
+- **Escrituras:** actor autenticado y propietario del agregado son identidades diferentes. La autorización del actor debe preceder a los servicios de dominio y volver a comprobarse dentro de la transacción. Se preservan las validaciones de producción histórica, ventas, ocupación, genealogía y versiones. No habilitar acceso operativo colaborativo hasta validar sus fronteras.
+- **Sincronización:** conservar UUID, recibos por actor, versiones por registro y confirmación definitiva. El diario de dominio queda asociado al propietario y se filtra por fincas autorizadas para cada consumidor; no replicar entidades. Los cursores deben incorporar las revisiones de acceso y comprobar permisos al descargar cada página, incluso snapshots anteriores. Las revocaciones se entregan aunque no haya mutaciones ganaderas. El cliente retira datos revocados y bloquea pendientes sin descartarlos; no cambia de bóveda al cambiar correo o vincular Google. Compatibilidad con clientes antiguos de propietarios mediante contrato versionado.
+- **Auditoría:** registro append-only transaccional, actor resuelto en servidor, propietario/finca, módulo/UUID, versión, diferencias permitidas y UUID de operación. Whitelist de campos; excluir secretos. Reenvíos devuelven recibo sin un segundo evento. Reversión mediante los mismos servicios con previsualización y versión actual; no SQL directo ni reescritura del pasado.
+- **Papelera:** aprovechar `SoftDeletes` existentes; revisar dependencias antes de restaurar o purgar y no generalizar el borrado en cascada. Ventas, egresos sanitarios, ocupación y genealogía requieren operaciones explícitas atómicas. Purga solo propietario, confirmación reforzada; sin caducidad automática. La traza mínima sobrevive sin conservar indefinidamente snapshots de datos purgados.
+- **Fotografías:** reutilizar transporte privado verificado de `ProfilePhotos`, separando autorización y nombres de objetos de animales por finca/animal/UUID. Archivo y miniatura recodificados sin metadatos; referencia confirmada solo tras checksum remoto. Versiones antiguas recuperables hasta purga segura. Blobs pendientes cifrados en IndexedDB, cuota controlada, sin base64 en entidades ni precarga masiva de originales.
+- **Interfaz:** mismas rutas y vistas; administración accesible solo propietario, veterinario sin asignaciones con estado vacío. Mi perfil conserva los controles de seguridad actuales y añade únicamente acciones implementadas. Sin descarga manual, módulos offline separados ni activación Web Push.
+- **Protección de PostgreSQL:** nuevas tablas con RLS habilitada y sin políticas públicas; revocar permisos `PUBLIC`, `anon` y `authenticated` cuando existan. Laravel usa su conexión backend, no `auth.uid()` de Supabase Auth. Migraciones también compatibles con MariaDB. No modificar producción.
+
+## Matriz de permisos objetivo
+
+| Operación | Propietario | Veterinario |
+|---|---|---|
+| Consultar finca | Solo propia | Solo asignación aceptada y activa |
+| Crear/configurar/eliminar finca | Solo propia | Denegada |
+| CRUD operativo y fotografías | Solo propia | Solo fincas asignadas, reglas de integridad |
+| Invitar/revocar/auditar/revertir/restaurar/purgar | Solo propia, online | Denegada |
+| Perfil y seguridad personal | Cuenta activa | Cuenta activa |
+
+## Validación prevista y política offline
+
+Pruebas focalizadas en bases desechables: migración con cuentas anteriores; roles y manipulación; dos propietarios/tres fincas/veterinarios compartidos; referencias cruzadas y acceso directo/listados/snapshots/archivos; invitaciones y concurrencia; auditoría/rollback/reenvíos; restauración/purga/conflictos; fotografías/errores/cuota; revocación y reconexión; pestañas/cuentas/actualización de bóvedas. PostgreSQL para transacciones y RLS, MariaDB para compatibilidad y Chromium para recorridos representativos. Reutilizar entornos y evidencia previa cuando no se modifique el código afectado.
+
+Una desconexión impide conocer una revocación nueva: no prometer bloqueo remoto instantáneo de un navegador desconectado. Al reconectar, validar identidad y permisos antes de enviar y aplicar el manifiesto de acceso antes de exponer datos descargados. Las operaciones administrativas requieren Internet. La política específica de acceso veterinario desconectado se cerrará con la fase 9 sin imponer caducidades arbitrarias al propietario.
+
+## Continuación exacta
+
+Implementar fase 1: migración incremental de roles/membresías y servicio central de acceso; comprobar primero en PostgreSQL desechable. No se han habilitado todavía cuentas colaborativas ni modificado las rutas actuales.
+
+## Publicación y límites
+
+Commits incrementales únicamente en esta rama. Sin merge, despliegue, acceso a producción, correos reales, activación push ni modificación de los worktrees anteriores. No declarar completadas fases que no tienen implementación y evidencia.
