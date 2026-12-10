@@ -12,8 +12,15 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
-    protected $attributes=['legacy_email_access'=>false,'password_login_enabled'=>true,'credentials_version'=>1];
+    protected $attributes=['legacy_email_access'=>false,'password_login_enabled'=>true,'credentials_version'=>1,'account_role'=>'propietario','farm_access_revision'=>1];
     private bool $confirmedEmailChange = false;
+
+    public function isOwner(): bool { return $this->account_role === \App\Enums\AccountRole::Owner; }
+    public function isVeterinarian(): bool { return $this->account_role === \App\Enums\AccountRole::Veterinarian; }
+    public function farmMemberships(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(FarmMembership::class);
+    }
 
     public static function normalizeEmail(string $email): string { return mb_strtolower(trim($email)); }
     public function hasOwnPassword(): bool { return $this->password_login_enabled && $this->password_set_at !== null; }
@@ -34,6 +41,9 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function save(array $options = [])
     {
+        if ($this->exists && $this->getRawOriginal('account_role') !== null && $this->isDirty('account_role')) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['account_role' => 'El tipo de cuenta no se puede cambiar desde el perfil.']);
+        }
         if($this->exists && $this->isDirty('email') && !$this->confirmedEmailChange){
             throw \Illuminate\Validation\ValidationException::withMessages(['email'=>'Cambia tu correo desde Seguridad y acceso a la cuenta; se confirmará antes de sustituir el actual.']);
         }
@@ -111,6 +121,9 @@ class User extends Authenticatable implements MustVerifyEmail
     protected function casts(): array
     {
         return [
+            'account_role' => \App\Enums\AccountRole::class,
+            'role_selected_at' => 'datetime',
+            'farm_access_revision' => 'integer',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'legacy_email_access'=>'boolean',

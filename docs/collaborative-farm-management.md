@@ -7,7 +7,7 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | Fase | Estado |
 |---|---|
 | 0 · Arquitectura y aislamiento del trabajo | Completa |
-| 1 · Roles y membresías | Pendiente |
+| 1 · Roles y membresías | Completa; integración de consumidores pendiente de fase 3 |
 | 2 · Registro y selección inicial | Pendiente |
 | 3 · Autorización transversal | Pendiente |
 | 4 · Administración e invitaciones | Pendiente |
@@ -50,7 +50,17 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Implementar fase 1: migración incremental de roles/membresías y servicio central de acceso; comprobar primero en PostgreSQL desechable. No se han habilitado todavía cuentas colaborativas ni modificado las rutas actuales.
+Implementar fase 2: selector convencional y selección inicial Google con protección de rutas antes de completar el rol. Después adaptar los consumidores actuales a `FarmAccess` (fase 3); el servicio todavía no sustituye los alcances individuales de los módulos. No se ha habilitado todavía acceso operativo colaborativo.
+
+### Evidencia de fase 1
+
+Migración `2026_12_10_000001_add_farm_collaboration`: roles existentes como propietario sin alterar credenciales ni diarios; `farm_memberships` única por finca/usuario, claves restrictivas, índices y checks. `AccountRole`, `FarmMembership`, `FarmAccess` y protección de rol en `User`. Grant/revoke transaccionales bloquean finca y cuenta; revisión de acceso independiente de credenciales. `FarmAccess::grant` es interno: la aceptación verificada de invitaciones será su único llamador HTTP en fase 4.
+
+- PostgreSQL 17.11: `FarmCollaborationTest` (4 pruebas, 19 aserciones) y prueba adicional de actualización incremental (1 prueba, 16 aserciones), satisfactorias. RLS y ausencia de permisos PUBLIC comprobadas.
+- MariaDB 10.4.28: 5 pruebas, 33 aserciones, satisfactorias; solo se omite la comprobación específica de RLS PostgreSQL.
+- SQLite: comprobación auxiliar inicial (4 pruebas, 17 aserciones; RLS omitida). No sustituye la evidencia PostgreSQL.
+- Bases creadas y eliminadas exclusivamente por `tests/run-pilot.php`, correo de pruebas. El clúster PostgreSQL temporal anterior ya no existía: el ejecutor existente preparó uno local aislado en 55432. No se migró `bovisoft_db`.
+- Se comprobó membresía entre dos propietarios/tres fincas, veterinario sin asignaciones, duplicados, revocación de una sola finca, referencias operativas por propietario canónico, propietario ajeno denegado, veterinario no verificado denegado, rol no asignable desde perfil e inmutable, conservación de IDs/correo/contraseña/fotos/fechas/diario durante actualización.
 
 ## Publicación y límites
 
