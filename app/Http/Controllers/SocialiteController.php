@@ -96,7 +96,7 @@ class SocialiteController extends Controller
                     return $this->failure('No se puede crear esta cuenta. Inicia sesión con tu método actual y vincula Google desde Mi perfil.');
                 }
                 $user = new User(['name' => Str::limit($provider->getName() ?: 'Productor', 255, ''), 'email' => $email, 'password' => Hash::make(Str::random(64))]);
-                $user->forceFill(['google_id' => $sub, 'email_verified_at' => now(), 'password_login_enabled' => false, 'password_set_at' => null])->save();
+                $user->forceFill(['google_id' => $sub, 'email_verified_at' => now(), 'password_login_enabled' => false, 'password_set_at' => null, 'account_role' => null, 'role_selected_at' => null])->save();
             } elseif (! $user) {
                 return $this->failure('Este acceso no está vinculado. Inicia sesión con tu método actual o utiliza Registro con Google.');
             }
@@ -109,6 +109,7 @@ class SocialiteController extends Controller
             Auth::guard('web')->login($user, false);
             $request->session()->regenerate();
 
+            if ($user->account_role === null) return redirect()->route('account.role.show');
             return redirect()->intended('/dashboard');
         } catch (\Illuminate\Validation\ValidationException $e) {
             throw $e;

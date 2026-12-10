@@ -24,11 +24,12 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public static function normalizeEmail(string $email): string { return mb_strtolower(trim($email)); }
     public function hasOwnPassword(): bool { return $this->password_login_enabled && $this->password_set_at !== null; }
-    public function canAccessRecords(): bool { return $this->hasVerifiedEmail() || $this->legacy_email_access; }
+    public function canAccessRecords(): bool { return $this->account_role !== null && ($this->hasVerifiedEmail() || $this->legacy_email_access); }
     public function accountStatus(): array
     {
         return ['email'=>$this->email,'email_verified'=>$this->hasVerifiedEmail(),'google_linked'=>$this->google_id!==null,
-            'has_user_password'=>$this->hasOwnPassword(),'legacy_email_access'=>(bool)$this->legacy_email_access];
+            'has_user_password'=>$this->hasOwnPassword(),'legacy_email_access'=>(bool)$this->legacy_email_access,
+            'account_role'=>$this->account_role?->value,'role_selected'=>$this->account_role!==null];
     }
     public function applyConfirmedEmail(string $email): void
     {

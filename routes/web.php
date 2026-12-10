@@ -11,6 +11,11 @@ use App\Http\Controllers\ReportesController;
 use App\Http\Controllers\ProductionSyncController;
 use App\Http\Controllers\OfflineReadController;
 
+Route::middleware(['auth:sanctum', config('jetstream.auth_session')])->group(function () {
+    Route::get('/cuenta/tipo', [\App\Http\Controllers\AccountRoleController::class, 'show'])->name('account.role.show');
+    Route::post('/cuenta/tipo', [\App\Http\Controllers\AccountRoleController::class, 'store'])->middleware('throttle:6,1')->name('account.role.store');
+});
+
 Route::get('/offline/produccion', [OfflineReadController::class, 'page'])->name('offline.produccion');
 Route::get('/offline/session', [OfflineReadController::class, 'session']);
 Route::get('/offline/asset-manifest', [OfflineReadController::class, 'assets']);

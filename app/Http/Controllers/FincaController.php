@@ -22,6 +22,7 @@ class FincaController extends Controller
 
     public function create()
     {
+        Gate::authorize('create', Finca::class);
         $codigo = Finca::generarCodigo();
 
         return view('fincas.create', compact('codigo'));

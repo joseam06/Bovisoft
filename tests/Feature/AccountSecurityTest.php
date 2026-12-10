@@ -104,7 +104,7 @@ class AccountSecurityTest extends FincasTestCase
 
     public function test_registration_verification_resend_expiration_and_address_correction(): void
     {
-        $this->post('/register', ['name' => 'Registro ficticio', 'email' => 'Nuevo@Example.test', 'password' => $this->password, 'password_confirmation' => $this->password])->assertRedirect();
+        $this->post('/register', ['name' => 'Registro ficticio', 'email' => 'Nuevo@Example.test', 'password' => $this->password, 'password_confirmation' => $this->password, 'account_role' => 'propietario'])->assertRedirect();
         $user = User::where('email_identity', 'nuevo@example.test')->firstOrFail();
         $this->assertFalse($user->legacy_email_access);
         $this->assertNull($user->email_verified_at);
@@ -213,13 +213,17 @@ class AccountSecurityTest extends FincasTestCase
         Auth::guard('web')->logout();
         Auth::shouldUse('web');
         Auth::forgetGuards();
+        // The real logout endpoint invalidates these bindings. This fixture's
+        // direct guard logout must clear them before registering another user.
+        session()->forget(['password_hash_web', 'password_hash_sanctum']);
         $this->google(['sub' => 'nuevo-google', 'email' => 'nuevo-google@example.test', 'email_verified' => false]);
         $this->get('/auth/google/register')->assertRedirect();
         $this->googleCallback()->assertRedirect('/login');
         $this->assertSame(1, User::count());
         $this->google(['sub' => 'nuevo-google', 'email' => 'nuevo-google@example.test']);
         $this->get('/auth/google/register')->assertRedirect();
-        $this->googleCallback()->assertRedirect('/dashboard');
+        $this->googleCallback()->assertRedirect('/cuenta/tipo');
+        $this->post('/cuenta/tipo', ['account_role' => 'propietario'])->assertRedirect('/dashboard');
         $created = User::where('google_id', 'nuevo-google')->firstOrFail();
         $this->assertTrue($created->hasVerifiedEmail());
         $this->assertFalse($created->password_login_enabled);

@@ -8,8 +8,8 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 |---|---|
 | 0 · Arquitectura y aislamiento del trabajo | Completa |
 | 1 · Roles y membresías | Completa; integración de consumidores pendiente de fase 3 |
-| 2 · Registro y selección inicial | Pendiente |
-| 3 · Autorización transversal | Pendiente |
+| 2 · Registro y selección inicial | Completa |
+| 3 · Autorización transversal | En ejecución; no completa |
 | 4 · Administración e invitaciones | Pendiente |
 | 5 · Auditoría y reversión | Pendiente |
 | 6 · Papelera y restauración | Pendiente |
@@ -50,7 +50,7 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Implementar fase 2: selector convencional y selección inicial Google con protección de rutas antes de completar el rol. Después adaptar los consumidores actuales a `FarmAccess` (fase 3); el servicio todavía no sustituye los alcances individuales de los módulos. No se ha habilitado todavía acceso operativo colaborativo.
+Continuar fase 3: adaptar los consumidores actuales a `FarmAccess`; el servicio todavía no sustituye los alcances individuales de los módulos. Las cuentas veterinarias se pueden registrar, pero no hay invitaciones públicas ni acceso operativo compartido habilitado todavía. La creación/configuración de fincas está denegada en el servicio y la política para veterinarios. No presentar esta rama como lista para desplegar.
 
 ### Evidencia de fase 1
 
@@ -61,6 +61,16 @@ Migración `2026_12_10_000001_add_farm_collaboration`: roles existentes como pro
 - SQLite: comprobación auxiliar inicial (4 pruebas, 17 aserciones; RLS omitida). No sustituye la evidencia PostgreSQL.
 - Bases creadas y eliminadas exclusivamente por `tests/run-pilot.php`, correo de pruebas. El clúster PostgreSQL temporal anterior ya no existía: el ejecutor existente preparó uno local aislado en 55432. No se migró `bovisoft_db`.
 - Se comprobó membresía entre dos propietarios/tres fincas, veterinario sin asignaciones, duplicados, revocación de una sola finca, referencias operativas por propietario canónico, propietario ajeno denegado, veterinario no verificado denegado, rol no asignable desde perfil e inmutable, conservación de IDs/correo/contraseña/fotos/fechas/diario durante actualización.
+
+### Evidencia de fase 2
+
+Registro convencional con selección explícita obligatoria y validación enum. Google nuevo conserva rol nulo hasta selección autenticada, transaccional y única; cuentas anteriores no repiten onboarding. `RequireAccountRole` bloquea rutas de datos y endpoints offline antes de seleccionar. Perfil Fortify y Workspace rechazan manipulación del rol. `/cuenta/tipo` es exclusivamente online, `no-store` en servidor y excluida de Cache API/Service Worker.
+
+- PostgreSQL: ejecución focalizada de 31 pruebas de roles, seguridad de cuentas y autorización de Fincas. Se detectó una regla previa inválida `prohibited_with` en Workspace/perfil: corregida a `prohibits`, conservando la exclusión entre nombre y preferencias. Se actualizó el fixture OAuth para reproducir la invalidación de bindings que hace el logout real, sin debilitar AuthenticateSession. Reejecución únicamente de 5 pruebas afectadas: 138 aserciones satisfactorias; las otras 26 ya habían pasado.
+- MariaDB 10.4.28: 3 pruebas de rol, 46 aserciones satisfactorias.
+- Chromium: registro con toque, bloqueo hasta verificar correo, selección inicial (identidad Google ficticia preparada localmente; OAuth validado con mock en PHPUnit), prohibición de crear finca como veterinario. Anchos 390/768/1440 sin desbordamiento horizontal ni errores JavaScript; capturas revisadas. No son dispositivos físicos ni autenticación Google real.
+- `npm run build` satisfactorio, sin dependencias nuevas; recursos compilados permanecen excluidos según las reglas existentes. Detector visual solo señaló tipografía/degradado ya presentes en el registro original, conservados por identidad visual.
+- Reproducción UI: `tests/manual/collaboration.php prepare`, contraseña ficticia mediante `BOVISOFT_BROWSER_TEST_PASSWORD`, servidor `php -S 127.0.0.1:8112 -t public tests/manual/collaboration.php`, script `tests/browser/account_roles.py`. Fixture SQLite separado por worktree; transporte de notificaciones fake. El script de navegador consume una selección inicial: para otra ejecución utilizar una cuenta pendiente nueva, sin alterar roles ya confirmados.
 
 ## Publicación y límites
 

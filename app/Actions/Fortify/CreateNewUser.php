@@ -24,13 +24,17 @@ class CreateNewUser implements CreatesNewUsers
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => $this->passwordRules(),
+            'account_role' => ['required', \Illuminate\Validation\Rule::enum(\App\Enums\AccountRole::class)],
+            'user_id' => ['prohibited'],
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
 
-        return User::create([
+        $user = new User([
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
         ]);
+        $user->forceFill(['account_role' => $input['account_role'], 'role_selected_at' => now()])->save();
+        return $user;
     }
 }

@@ -8,9 +8,13 @@ use Illuminate\Auth\Access\Response;
 
 class FincaPolicy
 {
+    public function create(User $user): Response
+    {
+        return $user->isOwner() ? Response::allow() : Response::denyAsNotFound();
+    }
     public function view(User $user, Finca $finca): Response
     {
-        return (string) $user->getAuthIdentifier() === (string) $finca->user_id
+        return $user->isOwner() && (string) $user->getAuthIdentifier() === (string) $finca->user_id
             ? Response::allow()
             : Response::denyAsNotFound();
     }

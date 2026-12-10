@@ -47,6 +47,7 @@ class WorkspaceRecords
 
     public function write(User $user, string $module, string $type, array $input, ?Model $record = null, ?string $uuid = null): Model
     {
+        abort_if($module === 'fincas' && ! $user->isOwner(), 404);
         return $this->journal->transaction($user->id, function () use ($user, $module, $type, $input, $record, $uuid) {
             if ($record) {
                 $record = $this->find($user, $module, $record->id);
@@ -70,7 +71,7 @@ class WorkspaceRecords
             }
             if ($module === 'perfil') {
                 if ($type !== 'update') throw ValidationException::withMessages(['perfil'=>'Solo se admite actualizar el nombre de la cuenta activa.']);
-                $data = Validator::make($input, ['name'=>'required_without:dashboard_preferences|prohibited_with:dashboard_preferences|string|max:255','dashboard_preferences'=>'sometimes|array:widgets,focus','email'=>'prohibited','password'=>'prohibited','current_password'=>'prohibited','photo'=>'prohibited'])->validate();
+                $data = Validator::make($input, ['name'=>'required_without:dashboard_preferences|prohibits:dashboard_preferences|string|max:255','dashboard_preferences'=>'sometimes|array:widgets,focus','email'=>'prohibited','password'=>'prohibited','current_password'=>'prohibited','photo'=>'prohibited','account_role'=>'prohibited','role'=>'prohibited','role_selected_at'=>'prohibited'])->validate();
                 if(array_key_exists('dashboard_preferences',$data)){$record->dashboard_preferences=DashboardPreferences::validate($data['dashboard_preferences']);$record->save();return $record;}
                 $user->name = $data['name'];$user->save();
                 $fresh=\App\Models\WorkspaceProfile::where('user_id',$user->id)->firstOrFail();

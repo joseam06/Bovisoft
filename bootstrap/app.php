@@ -13,7 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['verified'=>\App\Http\Middleware\VerifiedOrLegacyAccount::class]);
-        $middleware->web(append: [\App\Http\Middleware\AuthenticationNavigation::class,\App\Http\Middleware\AccountSessionVersion::class,\App\Http\Middleware\OfflineBrowserIdentity::class]);
+        $middleware->web(append: [\App\Http\Middleware\AuthenticationNavigation::class,\App\Http\Middleware\AccountSessionVersion::class,\App\Http\Middleware\OfflineBrowserIdentity::class,\App\Http\Middleware\RequireAccountRole::class]);
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {

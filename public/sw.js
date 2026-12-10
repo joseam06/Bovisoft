@@ -103,7 +103,7 @@ self.addEventListener('fetch', event => {
         }
         // Authentication and session responses never come from Cache API or
         // the anonymous offline shell, including failed POST navigations.
-        if (/^\/(login|logout|register|forgot-password|reset-password|two-factor-challenge|user\/(confirm-password|profile-information|password|two-factor-authentication|two-factor-secret-key|two-factor-qr-code|two-factor-recovery-codes)|email|perfil\/(seguridad|password)|auth|offline\/session)(\/|$)/.test(url.pathname)) {
+        if (/^\/(login|logout|register|forgot-password|reset-password|two-factor-challenge|cuenta\/tipo|user\/(confirm-password|profile-information|password|two-factor-authentication|two-factor-secret-key|two-factor-qr-code|two-factor-recovery-codes)|email|perfil\/(seguridad|password)|auth|offline\/session)(\/|$)/.test(url.pathname)) {
             // Let the browser navigate redirects (including external OAuth).
             // Following them inside the worker hides the original response and
             // can reuse the worker's URL as the destination of a back redirect.

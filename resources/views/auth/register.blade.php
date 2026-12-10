@@ -68,6 +68,8 @@
                 <form method="POST" action="{{ route('register') }}" class="space-y-4">
                     @csrf
 
+                    @include('components.account-role-options')
+
                     <div>
                         <label for="name" class="block text-sm font-medium text-white/90 mb-1">Nombre</label>
                         <input id="name" name="name" type="text" required autofocus autocomplete="name"
