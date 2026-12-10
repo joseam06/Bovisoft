@@ -216,4 +216,39 @@ class CollaborativeOperationsTest extends FincasTestCase
         $this->delete('/produccion/'.$record->id,['base_version'=>2])->assertRedirect(route('produccion.index'));
         $this->assertSoftDeleted($record);
     }
+
+    public function test_health_sharing_preserves_history_and_financial_guards_without_private_search_leaks(): void
+    {
+        $records=app(WorkspaceRecords::class);
+        $cow=$this->animal($this->farm,'SANIDAD-COMPARTIDA');
+        $secret=$this->animal($this->hidden,'SANIDAD-PRIVADA');
+        $data=['animal_id'=>$cow->id,'finca_id'=>$this->farm->id,'tipo'=>'vacunacion','nombre_producto'=>'VACUNA-COMPARTIDA',
+            'fecha_aplicacion'=>today()->toDateString(),'estado'=>'completado','costo'=>'12.50'];
+        $private=$records->write($this->owner,'salud','create',array_replace($data,['animal_id'=>$secret->id,'finca_id'=>$this->hidden->id,'nombre_producto'=>'VACUNA-RESERVADA']));
+        $this->login($this->vet);
+        $this->get('/salud/create')->assertOk()->assertSee('SANIDAD-COMPARTIDA')->assertDontSee('SANIDAD-PRIVADA');
+        $this->post('/salud',$data)->assertRedirect(route('salud.index'));
+        $record=\App\Models\Salud::where('animal_id',$cow->id)->sole();
+        $this->assertSame($this->owner->id,$record->user_id);
+        $this->get('/salud/preventivo')->assertOk()->assertSee('VACUNA-COMPARTIDA')->assertDontSee('VACUNA-RESERVADA');
+        $this->get('/salud/'.$private->id)->assertNotFound();
+        $deletable=$records->write($this->vet,'salud','create',$data);
+        \App\Models\Egreso::create(['codigo'=>'COL-EGRESO','user_id'=>$this->owner->id,'finca_id'=>$this->farm->id,'animal_id'=>$cow->id,
+            'salud_id'=>$record->id,'categoria'=>'salud_animal','fecha'=>today(),'monto'=>'12.50']);
+        $this->assertSame(2,$record->fresh()->version);
+        $move=$this->animalData($this->hidden); $move['nombre']='NOMBRE-PRIVADO-SALUD';
+        $records->write($this->owner,'animales','update',$move+['base_version'=>1],$cow);
+        $this->get('/salud/'.$record->id)->assertOk()->assertSee('Animal fuera de tus fincas asignadas')->assertDontSee('NOMBRE-PRIVADO-SALUD')->assertDontSee('Ver ficha del animal');
+        $this->get('/salud/'.$record->id.'/edit')->assertOk()->assertSee('Animal fuera de tus fincas asignadas')->assertDontSee('NOMBRE-PRIVADO-SALUD');
+        $this->assertSame(0,$this->get('/salud/preventivo?buscar=NOMBRE-PRIVADO-SALUD')->assertOk()->viewData('registros')->total());
+        $this->put('/salud/'.$record->id,$data+['observaciones'=>'Corrección veterinaria','base_version'=>2])->assertRedirect(route('salud.show',$record));
+        $this->assertSame('Corrección veterinaria',$record->fresh()->observaciones);
+        $before=$record->fresh()->getRawOriginal();
+        $this->put('/salud/'.$record->id,array_replace($data,['costo'=>'99.99','base_version'=>3]))->assertSessionHasErrors('costo');
+        $this->delete('/salud/'.$record->id,['base_version'=>3])->assertSessionHasErrors('egreso');
+        $this->assertSame($before,$record->fresh()->getRawOriginal());
+        $this->delete('/salud/'.$deletable->id,['base_version'=>1])->assertRedirect(route('salud.index'));
+        $this->assertSoftDeleted($deletable);
+        $this->assertDatabaseCount('egresos',1);
+    }
 }

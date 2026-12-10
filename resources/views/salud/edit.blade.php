@@ -61,8 +61,7 @@
                                        appearance-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-all
                                        @error('animal_id') border-red-500 @enderror">
                                 @foreach($animales as $a)
-                                    <option value="{{ $a->id }}" data-finca="{{ $a->finca_id }}"
-                                        <span data-offline-owner="salud" data-offline-field="animal_id">{{ old('animal_id', $registro->animal_id) == $a->id ? 'selected' : '' }}</span>>
+                                    <option value="{{ $a->id }}" data-finca="{{ $a->finca_id }}" @selected(old('animal_id', $registro->animal_id) == $a->id)>
                                         {{ $a->nombre ?? $a->codigo }} — {{ $a->finca->nombre ?? '' }}
                                     </option>
                                 @endforeach
@@ -86,7 +85,7 @@
                                        appearance-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-all
                                        @error('finca_id') border-red-500 @enderror">
                                 @foreach($fincas as $f)
-                                    <option value="{{ $f->id }}" <span data-offline-owner="salud" data-offline-field="finca_id">{{ old('finca_id', $registro->finca_id) == $f->id ? 'selected' : '' }}</span>>
+                                    <option value="{{ $f->id }}" @selected(old('finca_id', $registro->finca_id) == $f->id)>
                                         {{ $f->nombre }}
                                     </option>
                                 @endforeach

@@ -11,11 +11,20 @@ use Carbon\Carbon;
 
 class SaludController extends Controller
 {
+    private function authorized()
+    {
+        return app(\App\Services\FarmAccess::class)->records(Salud::query(), Auth::user())
+            ->whereHas('animal', fn ($q) => $q->whereColumn('animales.user_id', 'salud.user_id'));
+    }
+
+    private function farms() { return app(\App\Services\FarmAccess::class)->farms(Auth::user()); }
+    private function animals() { return app(\App\Services\FarmAccess::class)->records(Animal::query(), Auth::user()); }
+
     // ─── index (Panel principal de categorías) ─────────────────────────────────
 
     public function index()
     {
-        $base = Salud::where('user_id', Auth::id())->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()))->whereHas('animal', fn ($q) => $q->where('user_id', Auth::id()));
+        $base = $this->authorized();
 
         $estadisticas = [
             'total'          => (clone $base)->count(),
@@ -85,9 +94,7 @@ class SaludController extends Controller
 
     private function listadoPorCategoria(string $categoria, string $titulo, string $descripcion)
     {
-        $query = Salud::with(['animal', 'finca'])
-            ->where('user_id', Auth::id())->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()))
-            ->whereHas('animal', fn ($q) => $q->where('user_id', Auth::id()))
+        $query = $this->authorized()->with(['animal', 'finca'])
             ->where('categoria', $categoria);
 
         // Filtros (exactamente los mismos que tenía el index original)
@@ -97,10 +104,8 @@ class SaludController extends Controller
                 $q->where('codigo', 'like', "%{$b}%")
                   ->orWhere('nombre_producto', 'like', "%{$b}%")
                   ->orWhere('veterinario', 'like', "%{$b}%")
-                  ->orWhereHas('animal', fn($a) =>
-                      $a->where('nombre', 'like', "%{$b}%")
-                        ->orWhere('codigo', 'like', "%{$b}%")
-                  );
+                  ->orWhereHas('animal', fn($a) => $a->whereIn('id', $this->animals()->select('animales.id'))
+                      ->where(fn($names) => $names->where('nombre', 'like', "%{$b}%")->orWhere('codigo', 'like', "%{$b}%")));
             });
         }
 
@@ -113,7 +118,8 @@ class SaludController extends Controller
                            ->paginate(10)
                            ->appends(request()->query());
 
-        $fincas  = Finca::where('user_id', Auth::id())->orderBy('nombre')->get();
+        app(\App\Services\FarmReadProjection::class)->animals($registros->getCollection(), Auth::user());
+        $fincas  = $this->farms()->orderBy('nombre')->get();
         $tipos   = Salud::getTipos();
         $estados = Salud::getEstados();
 
@@ -162,8 +168,8 @@ class SaludController extends Controller
 
     public function create(Request $request)
     {
-        $fincas   = Finca::where('user_id', Auth::id())->orderBy('nombre')->get();
-        $animales = Animal::where('user_id', Auth::id())
+        $fincas   = $this->farms()->orderBy('nombre')->get();
+        $animales = $this->animals()
                         ->where('estado', 'activo')
                         ->with('finca')
                         ->orderBy('nombre')
@@ -176,7 +182,7 @@ class SaludController extends Controller
         $codigo   = Salud::generarCodigo();
 
         $animalPresel = $request->filled('animal_id')
-            ? Animal::where('user_id', Auth::id())->find($request->animal_id)
+            ? $this->animals()->find($request->animal_id)
             : null;
 
         return view('salud.create', compact(
@@ -196,13 +202,11 @@ class SaludController extends Controller
 
     public function show(int $id)
     {
-        $registro = Salud::with(['animal.finca', 'finca'])
-            ->where('user_id', Auth::id())->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()))
-            ->whereHas('animal', fn ($q) => $q->where('user_id', Auth::id()))
+        $registro = $this->authorized()->with(['animal.finca', 'finca'])
             ->findOrFail($id);
 
-        $historialAnimal = Salud::where('user_id', Auth::id())->where('animal_id', $registro->animal_id)
-            ->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()))
+        app(\App\Services\FarmReadProjection::class)->animals(collect([$registro]), Auth::user());
+        $historialAnimal = $this->authorized()->where('animal_id', $registro->animal_id)
             ->where('id', '!=', $id)
             ->orderBy('fecha_aplicacion', 'desc')
             ->limit(10)
@@ -215,13 +219,20 @@ class SaludController extends Controller
 
     public function edit(int $id)
     {
-        $registro = Salud::where('user_id', Auth::id())->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()))->whereHas('animal', fn ($q) => $q->where('user_id', Auth::id()))->findOrFail($id);
-        $fincas   = Finca::where('user_id', Auth::id())->orderBy('nombre')->get();
-        $animales = Animal::where('user_id', Auth::id())
-                        ->where('estado', 'activo')
+        $registro = $this->authorized()->with(['animal', 'finca'])->findOrFail($id);
+        app(\App\Services\FarmReadProjection::class)->animals(collect([$registro]), Auth::user());
+        $fincas   = $this->farms()->where('user_id', $registro->user_id)->orderBy('nombre')->get();
+        $animales = $this->animals()
+                        ->where(fn($q) => $q->where('estado', 'activo')->orWhere('id', $registro->animal_id))
                         ->with('finca')
                         ->orderBy('nombre')
                         ->get();
+        if (! $animales->contains('id', $registro->animal_id) && $registro->animal?->historical_reference) {
+            $reference = clone $registro->animal;
+            $reference->finca_id = $registro->finca_id;
+            $reference->setRelation('finca', $registro->finca);
+            $animales->push($reference);
+        }
         $tipos    = Salud::getTipos();
         $estados  = Salud::getEstados();
         $vias     = Salud::getViasAplicacion();
@@ -254,10 +265,9 @@ class SaludController extends Controller
 
     public function porAnimal(int $animalId)
     {
-        $animal = Animal::where('user_id', Auth::id())->findOrFail($animalId);
+        $animal = $this->animals()->findOrFail($animalId);
 
-        $registros = Salud::where('user_id', Auth::id())->where('animal_id', $animalId)
-            ->whereHas('finca', fn ($q) => $q->delUsuario(Auth::id()))
+        $registros = $this->authorized()->where('animal_id', $animalId)
             ->orderBy('fecha_aplicacion', 'desc')
             ->paginate(15);
 

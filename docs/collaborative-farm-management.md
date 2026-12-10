@@ -50,9 +50,9 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Continuar fase 3 después de los componentes validados Fincas/Animales/Potreros/Producción. Ya existe la frontera actor/propietario en `WorkspaceRecords`, pero faltan los consumidores de Salud, Finanzas, Calendario, Reproducción, Dashboard, Alertas, Reportes y búsqueda, y las APIs de descarga/envío. Salud está en desarrollo local, pendiente de pruebas y commit separado. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
+Continuar fase 3 después de los componentes validados Fincas/Animales/Potreros/Producción/Salud. Ya existe la frontera actor/propietario en `WorkspaceRecords`, pero faltan los consumidores de Finanzas, Calendario, Reproducción, Dashboard, Alertas, Reportes y búsqueda, y las APIs de descarga/envío. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
 
-Pasos inmediatos: (1) adaptar consultas y relaciones de los módulos restantes sin ampliar acceso a otras fincas del mismo propietario; (2) en historial con animal trasladado, autorizar el registro por su finca original sin exponer la ficha actual de la finca no asignada; (3) dirigir formularios que todavía llaman servicios directamente (p. ej. `ProduccionController`) a la frontera central; (4) unificar autorización de UUID/snapshots/cambios/recibos antes de habilitar la preparación veterinaria. Después continuar fases 4–11. Las pruebas ya satisfactorias de los componentes sin nuevos cambios no se repiten.
+Pasos inmediatos: (1) adaptar consultas y relaciones de los módulos restantes sin ampliar acceso a otras fincas del mismo propietario; (2) reutilizar `FarmReadProjection` para historiales con animal trasladado sin exponer la ficha actual no asignada; (3) integrar las solicitudes idempotentes de `FinancialService::submit` y la autorización de UUID/recibos de `WorkspaceSync::apply` con actor y propietario separados; no crear otro procesador financiero; (4) adaptar `CalendarEvents`, `ReproductionReadModel`, `DashboardInsights`, `GlobalSearch`, Alertas y Reportes con filtros por finca y relaciones autorizadas; (5) unificar snapshots/cambios/manifiestos antes de habilitar la preparación veterinaria. Después continuar fases 4–11. Las pruebas ya satisfactorias de los componentes sin nuevos cambios no se repiten.
 
 **Estado temporal explícito:** la preparación offline automática continúa íntegra para propietarios; no se habilita aún para veterinarios en `/offline/session`. El protocolo actual solo descarga propiedad individual y proyectaría una lista vacía sobre las vistas compartidas SSR. La fase 9 debe habilitarlo únicamente después de adaptar manifiestos, cursores, revalidación de snapshots, revocaciones y bloqueo conservando pendientes. No hay límite temporal ni botón nuevo. Esta restricción de una integración en curso no es el resultado final solicitado.
 
@@ -97,6 +97,21 @@ Consultas, indicadores, gráficas, formularios y escrituras normales de Producci
 - MariaDB 10.4.28: recorrido nativo/histórico, 1 prueba / 32 aserciones satisfactorias.
 - Chromium a 390 px: alta y corrección nativas con toque, valor confirmado conservando dos decimales en edición y presentación habitual redondeada en la tarjeta, sin errores JS. El primer intento del ejecutor esperaba dos decimales también en una tarjeta que históricamente muestra uno; se corrigió la expectativa sin cambiar el diseño ni la precisión almacenada.
 - Sin nuevas migraciones, dependencias ni ampliación del protocolo offline veterinario en este componente.
+
+### Evidencia de fase 3, Salud
+
+Panel, categorías, búsquedas, animal preseleccionado, fichas, historial y formularios usan fincas asignadas y propiedad canónica. Se reutiliza la proyección histórica para no revelar datos actuales de un animal fuera del alcance. La búsqueda por nombre del animal también filtra sus permisos para evitar inferir un nombre privado a través del resultado del buscador sanitario. Correcciones y borrados mantienen las validaciones de `SaludService`, incluidos egresos vinculados.
+
+Se corrigieron atributos `selected` que estaban envueltos incorrectamente en etiquetas `span` dentro de `option`. El formulario conserva correctamente finca y animal originales, incluyendo un animal histórico no disponible en el selector operativo o inactivo. No se cambió la lógica de sincronización ni la precisión de costos.
+
+- PostgreSQL: nuevo recorrido sanitario (1 prueba / 32 aserciones), satisfactorio tras corregir una llamada `orWhereKey` no admitida por el Builder a `orWhere('id', ...)`. Comprobación existente de sanidad/egresos/rollback/reenvíos también satisfactoria y no repetida después de esa corrección del selector.
+- MariaDB 10.4.28: mismo recorrido sanitario, 1 prueba / 32 aserciones satisfactorias.
+- Chromium 390 px: veterinario registra vacunación desde el formulario habitual y la edición conserva finca/animal seleccionados. Propietario descarga automáticamente, edita ese evento offline, recarga conservando el UUID pendiente y reconecta; el servidor confirma una sola versión nueva. Sin errores JS. `tests/browser/collaborative_health.py` reutiliza helpers existentes de preparación/cola/sincronización, con fixture SQLite y correo fake.
+- La cobertura colaborativa completa offline, las pruebas de revocación en múltiples pestañas y las pruebas físicas siguen pendientes de fases 9 y 10; el escenario comprobado de propietario no basta para declararlas completas.
+
+## Fuentes y límites de infraestructura
+
+Se consultó la documentación oficial de [RLS de PostgreSQL en Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security) y su changelog antes de diseñar la protección de las tablas. No se consultó ninguna base, bucket o configuración de producción. RLS sin políticas públicas complementa las revocaciones de privilegios; el backend Laravel necesita el rol de base autorizado a las tablas. Los usuarios de Laravel no se equiparan a `auth.uid()` de Supabase.
 
 ## Publicación y límites
 

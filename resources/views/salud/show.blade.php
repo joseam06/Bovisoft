@@ -89,9 +89,13 @@
                     <div>
                         <dt class="text-gray-500 font-medium">Animal</dt>
                         <dd class="font-bold text-gray-800">
+                            @if($registro->animal?->historical_reference)
+                            <span>{{ $registro->animal->nombre }}</span>
+                            @else
                             <a href="{{ route('animales.show', $registro->animal) }}" class="text-red-600 hover:underline">
                                 <span data-offline-owner="salud" data-offline-field="animal_nombre">{{ $registro->animal->nombre ?? $registro->animal->codigo ?? '—' }}</span>
                             </a>
+                            @endif
                         </dd>
                     </div>
                     <div>
@@ -253,6 +257,9 @@
                     Acciones rápidas
                 </h2>
                 <div class="space-y-2">
+                    @if($registro->animal?->historical_reference)
+                    <p class="text-sm text-gray-700">Conservas el historial de esta finca. La ficha actual del animal pertenece a una finca que no tienes asignada.</p>
+                    @else
                     <a href="{{ route('salud.create', ['animal_id' => $registro->animal_id]) }}"
                        class="flex items-center gap-3 w-full px-4 py-3 bg-gradient-to-r from-red-600 to-red-700
                               hover:from-red-700 hover:to-red-800 text-white font-bold rounded-xl transition-all shadow-lg text-sm">
@@ -268,6 +275,7 @@
                               text-gray-700 font-bold rounded-xl transition-all text-sm">
                         <i class="fa-solid fa-cow w-4 text-center"></i> Ver ficha del animal
                     </a>
+                    @endif
                 </div>
             </div>
         </div>
