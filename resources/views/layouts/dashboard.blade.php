@@ -301,7 +301,7 @@
         class="flex items-center space-x-3 rounded-xl px-2 py-1.5 hover:bg-red-50 transition-all focus:outline-none">
         <div class="bovi-account-summary text-right">
             <p data-account-field="name" class="text-sm font-semibold text-gray-700">{{ ($offlineShell ?? false) ? '' : (auth()->user()->name ?? 'Usuario') }}</p>
-            <p class="text-xs text-gray-500">Administrador</p>
+            <p data-account-role class="text-xs text-gray-700">{{ ($offlineShell ?? false)?'Cuenta':(auth()->user()?->isVeterinarian()?'Veterinario':'Propietario') }}</p>
         </div>
         <div data-account-avatar class="w-12 h-12 bg-gradient-to-br from-red-600 to-red-900 rounded-xl flex items-center justify-center shadow-md overflow-hidden flex-shrink-0">
             @if(!($offlineShell ?? false) && auth()->user()?->foto_url)

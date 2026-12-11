@@ -12,8 +12,11 @@ class ProfileController extends Controller
 {
     public function edit()
     {
+        $user=Auth::user();$farms=app(\App\Services\FarmAccess::class)->farms($user);
+        $bindings=(clone $farms)->with('user:id,name')->orderBy('nombre')->paginate(12,['fincas.*'],'vinculos');
+        $collaborators=$user->isOwner()?\App\Models\FarmMembership::whereIn('finca_id',(clone $farms)->select('fincas.id'))->where('status','active')->whereNotNull('accepted_at')->whereNull('revoked_at')->distinct()->count('user_id'):null;
         return view('profile.edit', [
-            'user' => Auth::user(),
+            'user' => $user,'bindings'=>$bindings,'collaborators'=>$collaborators,
             'offlineProfile' => \App\Models\WorkspaceProfile::firstOrCreate(['user_id'=>Auth::id()], ['name'=>Auth::user()->name]),
         ]);
     }

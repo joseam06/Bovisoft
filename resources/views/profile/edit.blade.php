@@ -3,25 +3,14 @@
 @section('title', 'Mi Perfil')
 
 @section('content')
-<div class="max-w-4xl mx-auto animate-slide-up space-y-6">
+<div class="profile-page max-w-5xl mx-auto space-y-5">
 
-    {{-- Encabezado --}}
-    <div class="glass-effect border-4 border-white/50 rounded-2xl shadow-xl p-6">
-        <div class="flex items-center space-x-4">
-            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-red-600 to-red-900 flex items-center justify-center shadow-lg overflow-hidden">
-                @if($user->profile_photo_path)
-                    <img src="{{ $user->foto_url }}" alt="Foto de perfil" class="w-full h-full object-cover">
-                @else
-                    <i class="fa-solid fa-user text-white text-2xl"></i>
-                @endif
-            </div>
-            <div>
-                <h1 class="text-2xl font-bold text-gray-800">Hola, bienvenido a tu perfil</h1>
-                <p class="text-gray-500 text-sm">Gestiona tu información personal y seguridad de cuenta</p>
-            </div>
-        </div>
-    </div>
-
+    <header class="profile-heading">
+        <div data-account-avatar class="profile-avatar">@if($user->profile_photo_path)<img src="{{ $user->foto_url }}" alt="Foto de perfil" class="w-full h-full object-cover">@else<i class="fa-solid fa-user" aria-hidden="true"></i>@endif</div>
+        <div class="min-w-0 flex-1"><h1 class="text-2xl font-bold text-gray-900">Mi perfil</h1><p data-account-field="name" class="font-semibold text-lg break-words">{{ $user->name }}</p><p data-account-field="email" class="text-sm text-gray-700 break-words">{{ $user->email }}</p><p class="text-sm mt-2"><span data-account-role>{{ $user->isVeterinarian()?'Veterinario':'Propietario' }}</span> · <span data-account-security-verified>{{ $user->hasVerifiedEmail()?'Verificado':'Sin verificar' }}</span></p></div>
+        <a href="#informacion-personal" class="profile-action">Editar mi información</a>
+    </header>
+    <nav class="profile-navigation" aria-label="Secciones de Mi perfil"><a href="#informacion-personal">Información personal</a><a href="#seguridad">Seguridad y acceso</a><a href="#notificaciones">Notificaciones</a><a href="#cuenta">Cuenta y privacidad</a><a href="#vinculaciones">Mis vinculaciones</a></nav>
     {{-- Mensajes de éxito --}}
     @if(session('success'))
         <div class="glass-effect border-4 border-green-400/50 rounded-2xl shadow-xl p-4 flex items-center space-x-3">
@@ -36,8 +25,9 @@
         </div>
     @endif
 
+    <details id="informacion-personal" class="profile-section" open><summary>Información personal</summary>
     {{-- SECCIÓN: Foto de Perfil --}}
-    <div class="glass-effect border-4 border-white/50 rounded-2xl shadow-xl p-6">
+    <div class="profile-block">
         <h2 class="text-lg font-bold text-gray-800 mb-1 flex items-center space-x-2">
             <i class="fa-solid fa-camera text-red-600"></i>
             <span>Foto de Perfil</span>
@@ -149,7 +139,7 @@
     </div>
 
     {{-- SECCIÓN: Información Personal --}}
-    <div class="glass-effect border-4 border-white/50 rounded-2xl shadow-xl p-6">
+    <div class="profile-block">
         <h2 class="text-lg font-bold text-gray-800 mb-1 flex items-center space-x-2">
             <i class="fa-solid fa-user-pen text-red-600"></i>
             <span>Información Personal</span>
@@ -196,13 +186,14 @@
         </form>
     </div>
 
+    </details>
+    <details class="profile-section" data-profile-security @if($errors->any()||session('status')) open @endif><summary>Seguridad y acceso</summary>
     @include('profile.security')
-    @include('profile.push')
 
     {{-- SECCIÓN: Cambiar Contraseña --}}
     @unless($offlineTemplate ?? false)
     <div data-online-sensitive>
-    <div class="glass-effect border-4 border-white/50 rounded-2xl shadow-xl p-6">
+    <div class="profile-block">
         <h2 class="text-lg font-bold text-gray-800 mb-1 flex items-center space-x-2">
             <i class="fa-solid fa-lock text-red-600"></i>
             <span>{{ $user->hasOwnPassword()?'Cambiar contraseña':'Establecer contraseña propia' }}</span>
@@ -264,6 +255,10 @@
 
     </div>
     @endunless
+    </details>
+    <details id="notificaciones" class="profile-section"><summary>Notificaciones y recordatorios</summary>@include('profile.push')</details>
+    <details id="cuenta" class="profile-section"><summary>Cuenta y privacidad</summary><div class="profile-block"><p class="font-semibold">Tus registros conservan el mismo propietario aunque cambies tu correo o tus métodos de acceso.</p><p class="text-sm mt-3">Las credenciales y las vinculaciones con Google se administran con Internet desde Seguridad y acceso. Los cambios locales pendientes permanecen protegidos en la cuenta correspondiente al cerrar sesión.</p><a href="#seguridad" class="text-red-800 underline font-bold min-h-11 inline-flex items-center">Revisar mis métodos de acceso</a><a href="/dashboard#personalizar-tablero" class="text-red-800 underline font-bold min-h-11 inline-flex items-center ml-3">Preferencias del Dashboard</a></div></details>
+    <details id="vinculaciones" class="profile-section"><summary>Mi actividad y vinculaciones</summary>@include('profile.bindings')</details>
 </div>
 
 <script>

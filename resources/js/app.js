@@ -7,3 +7,4 @@ import './pwa';
 import './calendar';
 import './reproduction';
 import './push';
+import './profile';

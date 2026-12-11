@@ -184,6 +184,7 @@ function startWorkspace() {
         $('offline-error').textContent = message; $('offline-error').hidden = !message; feedback();
     }
     function applyProfile(profile) {
+        document.querySelectorAll('[data-account-role]').forEach(node=>node.textContent=profile?.account_role==='veterinario'?'Veterinario':profile?.account_role==='propietario'?'Propietario':'Cuenta');
         document.querySelectorAll('[data-account-field]').forEach(node=>node.textContent=profile?.[node.dataset.accountField]||'');
         document.querySelectorAll('[data-account-avatar]').forEach(node=>{
             if(profile?.photoData){if(node.querySelector('img')?.getAttribute('src')===profile.photoData)return;const img=document.createElement('img');img.src=profile.photoData;img.alt='Foto';img.className='w-full h-full object-cover';node.replaceChildren(img);}
@@ -634,6 +635,11 @@ function startWorkspace() {
         main.querySelectorAll('[data-online-security-link]').forEach(n=>n.hidden=!connected()||!!main.querySelector('[data-online-sensitive]'));
         main.querySelectorAll('[data-online-sensitive]').forEach(n=>n.hidden=!connected());
         main.querySelectorAll('button').forEach(button=>{if(button.querySelector('.fa-camera,.fa-folder-open'))button.dataset.onlineOnly='true';});
+        if(localView||shell||!connected()){
+            const list=main.querySelector('[data-profile-bindings]');if(list){list.replaceChildren();const farms=Object.values(projected().fincas).filter(f=>!f.deleted);const summary=document.createElement('p');summary.textContent=farms.length+' finca(s) disponibles en esta copia.';list.append(summary);for(const farm of farms){const a=document.createElement('a');a.href='/fincas/'+(farm.id||farm.record_uuid);a.textContent=farm.nombre;a.className='block py-3 font-bold text-red-800 underline';list.append(a);}}
+            const note=main.querySelector('[data-profile-bindings-note]');if(note)note.textContent='Datos disponibles en este dispositivo. Las invitaciones y la administración de accesos necesitan Internet.';
+        }
+        window.dispatchEvent(new Event('bovi:profile-ready'));
     }
     async function queueValues(module,row,values,delivery={}) {
         const uuid=row?.record_uuid||delivery.recordUuid||crypto.randomUUID();
@@ -767,6 +773,7 @@ function startWorkspace() {
     function profileMetadata(delta){
         const p=delta.profile;if(!p||typeof p.name!=='string'||typeof p.email!=='string'||!(p.photo_url===null||typeof p.photo_url==='string'))return null;
         const value={name:p.name,email:p.email,photo_url:p.photo_url};
+        if(['propietario','veterinario'].includes(p.account_role))value.account_role=p.account_role;
         for(const field of ['email_verified','google_linked','has_user_password','legacy_email_access'])if(typeof p[field]==='boolean')value[field]=p[field];return value;
     }
     function applyDelta(working, delta, accountId=session?.account_id) {
@@ -1265,7 +1272,7 @@ function startWorkspace() {
             if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload))await automaticDownload();
             if(restored&&connected()&&session?.workspace_enabled){
                 const profile=await accountProfile();
-                if(!data.views?.animales?.create?.includes('data-photo-embedded')){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}
+                if(!data.views?.perfil?.edit?.includes('profile-page')){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}
                 else if(JSON.stringify(profile)!==JSON.stringify(data.profile))await mutate(working=>{working.profile=profile;});
                 applyProfile(data.profile);
             }

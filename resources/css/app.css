@@ -274,3 +274,14 @@
     .bovi-dashboard .card-hover:hover { transform: none; }
     .bovi-dashboard .animate-slide-up { animation: none; }
 }
+
+.profile-heading{display:flex;align-items:center;flex-wrap:wrap;gap:1rem;background:#fff;padding:1.5rem;border-radius:1rem;color:#1f2937}
+.profile-avatar{width:4.5rem;height:4.5rem;flex-shrink:0;overflow:hidden;border-radius:1rem;background:#991b1b;color:white;display:flex;align-items:center;justify-content:center;font-size:1.75rem}
+.profile-action,.profile-navigation a{display:inline-flex;align-items:center;min-height:44px;padding:.6rem 1rem;font-weight:700;color:#991b1b;border-radius:.75rem;background:#fff}
+.profile-navigation{display:flex;gap:.5rem;flex-wrap:wrap}.profile-navigation a{background:#fff1f2}
+.profile-page a:focus-visible,.profile-section summary:focus-visible{outline:3px solid #991b1b;outline-offset:3px}
+.profile-section{background:#fff;border-radius:1rem;overflow:hidden;color:#1f2937;scroll-margin-top:1rem}
+.profile-section>summary{padding:1.2rem 1.5rem;min-height:48px;font-weight:700;cursor:pointer;color:#991b1b}
+.profile-section[open]>summary{border-bottom:1px solid #fecaca}
+.profile-block{padding:1.5rem}.profile-section .glass-effect,.profile-section .calendar-form-panel{background:transparent;border:0;border-radius:0;box-shadow:none}
+@media(max-width:639px){.profile-heading{padding:1rem;display:grid;grid-template-columns:4.5rem minmax(0,1fr)}.profile-heading .profile-action{grid-column:1/-1;justify-self:start}.profile-block{padding:1rem}.profile-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.profile-navigation a{font-size:.875rem;padding:.6rem .75rem}.profile-section>summary{padding:1rem}}

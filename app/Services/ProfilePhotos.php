@@ -83,6 +83,7 @@ final class ProfilePhotos
                 $current=User::whereKey($user->id)->lockForUpdate()->firstOrFail();
                 if($current->profile_photo_path!==$previous)throw ValidationException::withMessages(['photo'=>'La foto cambió en otra sesión. Revisa la actual antes de reemplazarla.']);
                 $current->forceFill(['profile_photo_path'=>$reference])->save();
+                app(AuditTrail::class)->accountPhoto($current,$previous,$reference);
             });
         }catch(\Throwable $error){
             $this->cleanup($reference,$user->id);
@@ -95,7 +96,7 @@ final class ProfilePhotos
     public function delete(User $user):void
     {
         $previous=$user->profile_photo_path;
-        DB::transaction(function()use($user,$previous){$current=User::whereKey($user->id)->lockForUpdate()->firstOrFail();if($current->profile_photo_path!==$previous)throw ValidationException::withMessages(['photo'=>'La foto cambió en otra sesión.']);$current->forceFill(['profile_photo_path'=>null])->save();});
+        DB::transaction(function()use($user,$previous){$current=User::whereKey($user->id)->lockForUpdate()->firstOrFail();if($current->profile_photo_path!==$previous)throw ValidationException::withMessages(['photo'=>'La foto cambió en otra sesión.']);$current->forceFill(['profile_photo_path'=>null])->save();app(AuditTrail::class)->accountPhoto($current,$previous,null);});
         $user->profile_photo_path=null;$user->syncOriginalAttribute('profile_photo_path');if($previous)DB::afterCommit(fn()=>$this->cleanup($previous,$user->id));
     }
     private function cleanup(string $reference,int $owner):void

@@ -10,7 +10,7 @@
 </tbody></table></div>
 @if(isset($preview))<p>Se validarán nuevamente los permisos, las relaciones y la versión. Si otro usuario guardó cambios posteriores, esta reversión se rechazará.</p>
 <form method="POST" action="{{ route('audit.revert',$event->id) }}" class="space-y-4">@csrf<input type="hidden" name="base_version" value="{{ $event->record_version }}"><label class="flex items-center gap-3 min-h-11"><input type="checkbox" name="confirmar" value="1" required> He revisado los valores y confirmo la reversión.</label><button class="calendar-primary" type="submit">Confirmar reversión</button></form>
-@elseif(in_array($event->action,['update','revert','photo'])&&in_array($event->module,['fincas','animales','potreros','produccion','salud','actividades','reproduccion']))<a class="calendar-primary" href="{{ route('audit.preview',$event->id) }}">Revisar posible reversión</a>
+@elseif(in_array($event->action,['update','revert','photo'])&&in_array($event->module,['fincas','animales','potreros','produccion','salud','actividades','reproduccion','perfil']))<a class="calendar-primary" href="{{ route('audit.preview',$event->id) }}">Revisar posible reversión</a>
 @else<p>Esta operación utiliza sus acciones específicas y no admite una reversión automática.</p>@endif
 <a class="underline font-semibold min-h-11 inline-flex items-center" href="{{ route('audit.index') }}">Volver al historial</a></section>
 @endsection

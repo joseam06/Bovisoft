@@ -11,7 +11,7 @@ class AuditTrail {
         'finca_id','animal_id','potrero_id','madre_id','padre_id','activa','area','descripcion','direccion','municipio','departamento','latitud','longitud',
         'fecha','sesion','litros','calidad','observaciones','categoria','nombre_producto','fecha_aplicacion','proxima_aplicacion','fin_carencia','dias_carencia','costo',
         'monto','titulo','hora','zona_horaria','repeticion','hasta','recordatorio_minutos','excepciones','resultado','dias_gestacion','fecha_control','sin_servicio_registrado',
-        'capacidad_animales','animales_actuales','dias_descanso','fecha_ultima_rotacion','tipo_pasto','enfermedad_prevenida','diagnostico',
+        'name','dashboard_preferences','capacidad_animales','animales_actuales','dias_descanso','fecha_ultima_rotacion','tipo_pasto','enfermedad_prevenida','diagnostico',
         'dosis','unidad_dosis','via_aplicacion','lote_medicamento','laboratorio','veterinario','crias','photo_uuid','deleted_at'];
     public function values(Model $record):array {
         $out=[];foreach(self::FIELDS as $field)if(array_key_exists($field,$record->getAttributes())){
@@ -19,7 +19,6 @@ class AuditTrail {
         }return $out;
     }
     public function record(Model $record,string $action,?array $before):void {
-        if($record instanceof \App\Models\WorkspaceProfile)return;
         $context=app(AuditContext::class)->current;$actor=$context['actor']??Auth::user();
         if(($context['restoring']['uuid']??null)===$record->client_uuid){$before=$context['restoring']['before'];$action='restore';}
         $after=$this->values($record);$fields=[];
@@ -40,5 +39,10 @@ class AuditTrail {
     public function administrative(User $owner,User $actor,?int $farm,string $module,string $action,string $uuid,int $version,?array $before,array $after):void {
         $fields=array_values(array_filter(array_unique(array_merge(array_keys($before??[]),array_keys($after))),fn($f)=>($before[$f]??null)!==($after[$f]??null)));
         $this->insert($owner->id,$actor,$farm,$module,$action,$uuid,$version,$before,$after,$fields);
+    }
+    public function accountPhoto(User $user,?string $before,?string $after):void {
+        if($before===$after)return;
+        $this->administrative($user,$user,null,'cuenta','photo','perfil:'.$user->id,0,
+            ['fotografia'=>$before?hash('sha256',$before):null],['fotografia'=>$after?hash('sha256',$after):null]);
     }
 }
