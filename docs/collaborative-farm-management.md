@@ -10,14 +10,14 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | 1 · Roles y membresías | Completa |
 | 2 · Registro y selección inicial | Completa |
 | 3 · Autorización transversal | Completa en servidor; integración offline de cliente corresponde a fase 9 |
-| 4 · Administración e invitaciones | Implementada y validada localmente; correo real y concurrencia integrada pendientes de fase 10 |
-| 5 · Auditoría y reversión | Implementada y validada localmente, incluidos perfil, papelera, fotos y declaraciones locales; validación integral de fase 10 pendiente |
+| 4 · Administración e invitaciones | Implementada y validada localmente, incluida aceptación concurrente; correo real externo pendiente |
+| 5 · Auditoría y reversión | Implementada y validada localmente, incluidos perfil, papelera, fotos, actor sincronizado y declaraciones locales |
 | 6 · Papelera y restauración | Implementada y validada localmente; conservación y limpieza de fotos integradas |
 | 7 · Fotografías de animales | Implementadas y verificadas localmente, incluidos formularios, borradores y offline veterinarios; cámara/dispositivos físicos pendientes |
 | 8 · Mi perfil | Implementada y validada localmente; integración offline veterinaria se cierra en fase 9 |
 | 9 · Colaboración offline | Implementada y verificada en fixture aislado; gate de despliegue apagado por defecto, sin activar en producción |
-| 10 · Validación integrada y actualización | En ejecución: servidor, recorridos Chromium y actualización con pendientes verificados; benchmarks y cierre documental en consolidación |
-| 11 · Cierre y publicación | En ejecución incremental |
+| 10 · Validación integrada y actualización | Ejecutada en el alcance local documentado: dos motores, Chromium, actualización, concurrencia y benchmarks. Docker/dispositivos/latencias externas pendientes |
+| 11 · Cierre y publicación | Documentación y publicación incremental de la rama; sin aprobación ni ejecución de despliegue |
 
 ## Arquitectura de implementación
 
@@ -32,7 +32,7 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 - **Interfaz:** mismas rutas y vistas; administración accesible solo propietario, veterinario sin asignaciones con estado vacío. Mi perfil conserva los controles de seguridad actuales y añade únicamente acciones implementadas. Sin descarga manual, módulos offline separados ni activación Web Push.
 - **Protección de PostgreSQL:** nuevas tablas con RLS habilitada y sin políticas públicas; revocar permisos `PUBLIC`, `anon` y `authenticated` cuando existan. Laravel usa su conexión backend, no `auth.uid()` de Supabase Auth. Migraciones también compatibles con MariaDB. No modificar producción.
 
-## Matriz de permisos objetivo
+## Matriz de permisos verificada
 
 | Operación | Propietario | Veterinario |
 |---|---|---|
@@ -50,7 +50,11 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-**Actualización del 11 de diciembre, posterior a `a27fffa`:** la integración veterinaria de fases 7/9 pasó los grupos adversariales, cierre/reapertura, conflictos, reintentos, restauraciones, cuentas/sesiones y fotografía en vuelo. El gate sigue apagado fuera del fixture por despliegue gradual, no por ausencia de implementación. La actualización real estable→colaborativa conservó IndexedDB, generación, cuenta, wire y operación pendiente y confirmó el cambio. Continuar con la comparación móvil de rendimiento en curso, consolidar sus artefactos y documentación de actualización/reversión. Los párrafos de continuación anteriores que siguen abajo son historial y quedan sustituidos por este estado y la tabla inicial; no repetir sus implementaciones.
+**Checkpoint previo, ya sustituido, posterior a `a27fffa`:** la integración veterinaria de fases 7/9 pasó los grupos adversariales, cierre/reapertura, conflictos, reintentos, restauraciones, cuentas/sesiones y fotografía en vuelo. La actualización real estable→colaborativa conservó IndexedDB, generación, cuenta, wire y operación pendiente y confirmó el cambio. Su siguiente tarea fue la comparación móvil y documentación de actualización/reversión, ya realizadas abajo.
+
+**Estado vigente tras `4d6193e`:** terminaron la comparación móvil, el diagnóstico CDP de memoria y los tres casos de concurrencia PostgreSQL. La tabla inicial y el apartado final de actualización/reversión fijan el cierre local. No quedan componentes nuevos por implementar en las fases 7/9 dentro del alcance probado. El gate continúa apagado fuera del fixture por despliegue gradual, no por ausencia de implementación. No reiniciar fases ni activar producción: el siguiente trabajo es la validación externa indicada, con autorización de despliegue independiente. La rama está publicada; no se fusionó ni desplegó.
+
+### Historial de continuidad anterior, sustituido por el cierre anterior
 
 Las fases 3 de servidor, 4 y 6 están implementadas y verificadas localmente. La fase 5 tiene captura transaccional, reversión y eventos de papelera/fotografías. Fase 7: servidor `fdd9b0e`, ficha/blobs `705e306`, miniaturas `e5365c3` y formularios del propietario integrados después. Continuar con fases 8–11 y terminar el selector en formularios veterinarios al integrar el cliente compartido en fase 9. No reconstruir auditoría, papelera ni panel. El cliente veterinario sigue deshabilitado offline; las fotos online desde su ficha sí usan el protocolo común. No presentar la rama como lista para desplegar.
 
@@ -332,3 +336,153 @@ Gate de despliegue documentado en `.env.example`: `OFFLINE_COLLABORATIVE_CLIENT=
 Se cerró además el retiro de comparaciones/HTML cuando se retira un registro (traslado o borrado) **sin cambiar la membresía de la finca**. Conserva el archivo cifrado y solo lo recupera explícitamente al volver el registro a `valid`; no confunde una restauración con una operación nueva. Once escenarios Node de barrera/colaboración, incluido este caso nuevo, satisfactorios. La compilación posterior terminó correctamente. Las pruebas SQL previas no se invalidan: no se modificaron servicios, migraciones ni consultas.
 
 La última comprobación de cuentas verifica también el nombre definitivo, la cuenta de todos los envíos del pendiente y exactamente **una versión aplicada**. Observó dos intentos HTTP con el mismo UUID/wire/cuenta; no dos escrituras. No se exige un único intento de red ni se debilitan los guardas de confirmación para ocultar reintentos. El recorrido terminó satisfactorio, sin 419. El contraste de respuesta perdida del otro bloque también comprobó el recibo estable y la versión única.
+
+<!-- collaborative-measurements:start -->
+### Mediciones comparables de fase 10
+
+Datos completos y muestras: `docs/collaborative-performance.json`. PHP 8.2.4, Laravel 12.38.1, PostgreSQL 17.11 local; reloj fijo 11 diciembre 2026, misma base ficticia incremental y orden alternado, sin competir con otras pruebas. Checkout estable existente `4f39d18`, código idéntico a `f3fda41`; dependencias iguales. No se reconstruyeron los worktrees anteriores. Las medianas CLI usan calentamiento y tres muestras; SQL/bytes corresponden a la última muestra, memoria al pico del asignador PHP del proceso, no RSS aislada por petición.
+
+| Animales | Dashboard ms estable → actual | SQL estable → actual | HTML bytes estable → actual | Catálogo total ms estable → actual | Delta ocioso ms estable → actual | Pico catálogo MiB estable → actual |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 72.56 → 48.39 | 22 → 23 | 50460 → 50895 | 33.66 → 40.6 | 17.7 → 19.57 | 30 → 30 |
+| 100 | 88.2 → 66.19 | 22 → 22 | 55221 → 55656 | 213.75 → 214.47 | 32.26 → 32.58 | 34 → 34 |
+| 500 | 211.22 → 166.72 | 22 → 22 | 59504 → 59939 | 1679.66 → 1743.45 | 132.01 → 133.89 | 46 → 46 |
+| 2000 | 818.87 → 899.47 | 22 → 22 | 75446 → 75881 | 9766.44 → 8865.06 | 221.44 → 202.92 | 90 → 90 |
+
+| Ruta · 2.000 animales | ms estable → actual | SQL estable → actual | bytes estable → actual |
+|---|---:|---:|---:|
+| `/dashboard` | 818.87 → 899.47 | 22 → 22 | 75446 → 75881 |
+| `/fincas` | 25.76 → 29.94 | 3 → 3 | 116521 → 118100 |
+| `/animales` | 68.43 → 47.68 | 8 → 8 | 342176 → 353161 |
+| `/animales/1` | 36.39 → 27.03 | 11 → 12 | 43078 → 47196 |
+| `/potreros` | 25.7 → 24.22 | 10 → 10 | 95851 → 96286 |
+| `/salud` | 42.91 → 43.29 | 11 → 11 | 46179 → 46614 |
+| `/produccion` | 264.63 → 276.94 | 21 → 21 | 483396 → 483831 |
+| `/finanzas` | 67.71 → 69.11 | 17 → 17 | 65935 → 66400 |
+| `/alertas` | 655.32 → 887.04 | 12 → 13 | 302624 → 303059 |
+| `/reportes` | 118.55 → 179.33 | 8 → 8 | 267150 → 267585 |
+| `/perfil` | 12.4 → 25.81 | 3 → 7 | 50215 → 59851 |
+| `/api/buscar?q=PERF-A-1&module=animales` | 53.1 → 46.3 | 7 → 7 | 7240 → 7240 |
+| `/calendario` | 593.67 → 698.04 | 13 → 14 | 774488 → 774923 |
+| `/reproduccion` | 292.93 → 280.44 | 7 → 7 | 533628 → 534063 |
+
+Ante dispersión del Dashboard e incrementos iniciales en Alertas/Reportes/Calendario se repitieron **solo esas rutas y Perfil**, con cinco muestras y orden invertido. No se modificó código para perseguir cifras.
+
+| Ronda | Ruta | mediana ms estable → actual |
+|---:|---|---:|
+| 1 | `/dashboard` | 566.65 → 564.71 |
+| 1 | `/alertas` | 663.86 → 673.76 |
+| 1 | `/reportes` | 128.1 → 133.17 |
+| 1 | `/perfil` | 13.21 → 18.77 |
+| 1 | `/calendario` | 447.77 → 439.26 |
+| 2 | `/dashboard` | 878.81 → 1105.15 |
+| 2 | `/alertas` | 885.14 → 1148.03 |
+| 2 | `/reportes` | 221.9 → 160.6 |
+| 2 | `/perfil` | 20.6 → 24.03 |
+| 2 | `/calendario` | 769.08 → 511.12 |
+
+La primera repetición dio Dashboard 566,65 → 564,71 ms y Alertas 663,86 → 673,76 ms; la segunda volvió a variar ampliamente incluso en la estable. No hay evidencia suficiente para atribuir todos los cambios al código ni garantizar ausencia de regresiones de latencia. Perfil incorpora cuatro consultas autorizadas nuevas para vinculaciones/actividad; su incremento tiene contenido funcional nuevo. Se conservan los filtros de seguridad. Queda pendiente contrastar latencias en infraestructura controlada; no se extrapolan estas cifras a Render.
+
+El catálogo de 2.000 animales usa 31 partes en ambas versiones: 5.263.053 → 5.311.053 bytes JSON/base64 (+48.000; +0,91%, metadatos de foto). La primera página mantiene 67 consultas y el delta ocioso 14. Tiempo total observado 9.766,44 → 8.865,06 ms, sin afirmar que ese -9,23% sea una optimización causal. No se redujeron historiales ni se precargaron originales de fotos.
+
+### Navegación móvil emulada y memoria
+
+Se reutilizó `stability_flow.py` con dos contextos nuevos, 390 px, CPU ×4, latencia 150 ms y 1 MiB/s de descarga, 256 KiB/s de subida después de preparar. Seis navegaciones online y tres offline por versión; misma base de 2.000 animales. Preparación antes del throttle: una observación por versión, no medianas. Servicios externos bloqueados; no equivale a móvil físico ni a prueba de mapas online.
+
+| Medida | Estable | Actual |
+|---|---:|---:|
+| Preparación inicial ms | 61254.37 | 58289.37 |
+| Almacenamiento estimado bytes | 10743268 | 10852544 |
+| Bóveda cifrada bytes | 6239713 | 6302725 |
+| Online `/dashboard`, main visible ms | 2149.11 | 2647.32 |
+| Online `/animales`, main visible ms | 1364.14 | 1762.05 |
+| Online `/animales/1`, main visible ms | 1226.27 | 1726.02 |
+| Online `/produccion`, main visible ms | 2430.86 | 2614.2 |
+| Online `/perfil`, main visible ms | 1290.19 | 1654.82 |
+| Online `/dashboard`, main visible ms | 5913.62 | 2161.37 |
+| Offline `/animales`, listo/renderizado ms | 1948.11 | 1529.39 |
+| Offline `/animales/1`, listo/renderizado ms | 1294.94 | 1357.54 |
+| Offline `/dashboard`, listo/renderizado ms | 1882.67 | 2015.55 |
+
+Los tiempos incluyen navegación real y tareas auxiliares, no solo backend. Las muestras online varían y no son percentiles. `transferSize` devolvió cero al intervenir el SW: **no significa transferencia nula**; se mantienen solicitudes y tamaños del catálogo como evidencia independiente. `performance.memory` fue cuantizado (42,1 frente a 139 MB), por lo que se investigó con CDP en el mismo perfil ficticio de actualización ya existente, sin repetir el recorrido completo. GC explícito se usa solo para diagnóstico de retención; no se agregó a BoviSoft ni a tiempos UX.
+
+| Ruta | Heap retenido CDP bytes estable → actual (mediana 3 GC) |
+|---|---:|
+| `/dashboard` | 14936768 → 15053280 |
+| `/animales` | 14294520 → 14169604 |
+| `/dashboard` | 15116048 → 15018132 |
+
+Los resultados precisos reemplazan la interpretación del contador cuantizado, no demuestran ausencia de cualquier fuga bajo uso prolongado.
+
+| Recurso compilado | Bytes estable → actual | gzip bytes estable → actual |
+|---|---:|---:|
+| js | 229963 → 266682 | 76718 → 87894 |
+| css | 127601 → 130731 | 20453 → 20895 |
+
+Los compilados siguen excluidos de Git. No se instalaron dependencias nuevas. No se midieron PDF masivos, 10.000 registros por módulo, muchas fotografías, consumo energético ni dispositivos reales.
+<!-- collaborative-measurements:end -->
+
+## Cierre técnico local · fases 10 y 11
+
+**Concurrencia nueva, PostgreSQL real:** `CollaborativeConcurrencyTest`, grupos 2/19 y 1/16. Dos procesos arrancan con la barrera existente: aceptación única de invitación y concesión/auditoría únicas; carrera restaurar/purgar con un solo resultado y relaciones/ocupación coherentes; reenvío simultáneo de una escritura veterinaria con un solo recibo, incremento de versión y actor autenticado en auditoría. Tras revocar se deniega incluso el recibo anterior sin devolver el registro. No es concurrencia simulada con dos llamadas secuenciales. Se reutiliza `production-sync-worker.php`; no hay nuevo consumidor en producción.
+
+El primer fixture de concurrencia omitía área y el `DatabaseMigrations` del ejecutor intentó revertir una migración histórica que vuelve ese campo obligatorio. Se fijó área ficticia 10 en el fixture y se repitieron solo esos dos casos; no se alteró ninguna migración histórica ni dato habitual. Este resultado refuerza que un rollback global del esquema **no es** el procedimiento de reversión de despliegue.
+
+**Actualización de base:** la base desechable se creó con el checkout estable, 100 animales y proporciones de Salud, Producción, Finanzas, Calendario y Reproducción; se agregaron avatar y preferencias ficticios. Las cinco migraciones colaborativas se aplicaron incrementalmente. Huellas de todas las columnas originales/filas de 13 tablas y bytes de foto idénticos; IDs preservados, rol anterior propietario y correo sin verificar conservado, sin falsearlo. El primer ejecutor reinicializaba el disco de prueba al incluir otro bootstrap; se sustituyó solo ese seed por escritura directa al disco temporal, sin tocar la solución de almacenamiento de la aplicación.
+
+**Actualización del cliente:** perfil Chromium persistente real preparado con el bundle estable sobre PostgreSQL, edición nativa offline y cierre completo; reapertura offline con el servidor nuevo, mismo wire, operación, cuenta y generación; reconexión, confirmación y nueva carga del bundle actual sin borrar IndexedDB. No se fabricó una cola JSON de prueba. Las fotos binarias de la versión colaborativa se verificaron separadamente en reapertura/revocación y las fotos originales en la actualización de esquema.
+
+El último cambio de retiro por registro se comprobó también repitiendo **solo** `BOVISOFT_INTEGRATION_STAGE=trash`: deshacer, eliminación, retiro del catálogo veterinario y restauración con foto, sin errores JS. Los escenarios de UI veterinaria usan SQLite ficticia; integridad, migraciones y concurrencia se comprobaron en PostgreSQL/MariaDB. La actualización y el benchmark de navegación sí usan PostgreSQL. No confundir ambas evidencias.
+
+### Archivos de esta continuación
+
+- Cliente compartido: `resources/js/workspace.js`, `offline-guard.js`, `animal-photos.js`, `sync/collaboration.js`, `sync/access-fence.js`, `sync/form-drafts.js`; `public/workspace-store.js`.
+- Sesión/configuración y formularios: `OfflineReadController.php`, `config/offline.php`, `.env.example`, `resources/views/fincas/animales/{create,edit}.blade.php`.
+- Pruebas: `WorkspaceSyncPhaseFourTest`, `CollaborativeOperationsTest`, `CollaborativeConcurrencyTest`, dos archivos Node, fixture/ejecutor colaborativo, helpers y escenarios Chromium de colaboración, revocación, imágenes en vuelo, integración, actualización y memoria. El ejecutor `stability_flow.py` se reutilizó para comparación móvil.
+- Mediciones: loader/fixture/medidor/servidor `stability-*` existentes ampliados con el checkout estable; `collaborative-{run,recheck,report}.py`, `collaborative-{sync,upgrade,browser-identity}.php`, `run-collaborative-upgrade.ps1`; informe JSON enlazado arriba.
+- Sin nuevas migraciones en esta continuación; se validaron las cinco ya versionadas. Compilados, bases, claves, perfiles de navegador, registros, fotos ficticias y .env habitual no se publican.
+
+### Política operativa offline
+
+El dispositivo completamente desconectado no puede conocer una revocación nueva. Al recuperar comunicación se comprueban sesión y manifiesto **antes de enviar**. Se bloquean vistas/lectores y se retiran variantes descargadas fuera de alcance; borradores, fuentes de fotos y wires pendientes revocados quedan cifrados, sin enviarse ni mostrarse como datos vigentes. Recuperar asignación no los envía automáticamente: exige recuperar/revisar explícitamente y mantiene versiones, de modo que un cambio remoto produce conflicto. Perfil propio y otras fincas autorizadas se conservan.
+
+La barrera local no contiene datos ni claves, requiere confirmación exacta de revisión/generación/nonce y coordina pestañas. Una cuota que impida el commit grande no libera la copia antigua. Si no se puede guardar un borrador, no se anuncia guardado; cerrar sesión pide decidir sobre ese borrador sin guardar, conservando los registros ya persistidos. No se puede prometer persistencia ante daño del disco, borrado manual/expulsión del almacenamiento por el navegador ni revocación forense de bytes que un destinatario ya conoció. No se añadió caducidad offline ni contraseña local.
+
+Administración, invitaciones, auditoría/reversión administrativa, restauración/purga y seguridad de cuenta requieren servidor y permisos. Las eliminaciones ordinarias solo pasan a papelera. Los archivos antiguos del animal siguen disponibles hasta la purga explícita y revisada; la limpieza posterior tiene una tarea durable reintentable. La app no promete descargas de mapas/teselas ni servicios externos sin conexión. Push no se activó.
+
+### Migraciones y requisitos antes de desplegar
+
+1. En un entorno aislado con copia privada y verificable del esquema/datos y del bucket, comprobar `migrate:status`. Migraciones incrementales requeridas: `2026_12_10_000001_add_farm_collaboration`, `2026_12_10_120000_create_farm_invitations`, `2026_12_10_130000_create_farm_audit_events`, `2026_12_10_140000_create_farm_trash_reviews`, `2026_12_11_000001_create_animal_photos`. No usar fresh/refresh/wipe sobre información existente.
+2. Mantener `APP_KEY`, IDs, recibos, roles, credenciales y objetos privados existentes. La conexión Laravel debe tener los privilegios backend previstos; las tablas nuevas mantienen RLS y revocación de acceso público en PostgreSQL. No dar esa conexión ni claves Storage al cliente.
+3. Construir dependencias/recursos con los locks actuales, instalar las extensiones PHP GD (JPEG/WebP) y EXIF y disponer de almacenamiento privado persistente. Reutilizar la configuración de `docs/storage-persistence.md`: `USER_FILES_DRIVER`, `USER_FILES_LOCAL_PERSISTENT` o `SUPABASE_STORAGE_URL`, `SUPABASE_STORAGE_SERVICE_KEY`, `SUPABASE_STORAGE_BUCKET`, exclusivamente backend. Bucket privado. Validar escritura/lectura/reintento y pérdida del disco efímero en staging; HTTP remoto se simuló aquí, no se accedió a Supabase.
+4. Aplicar migraciones antes de habilitar consumidores nuevos. Publicar servidor y bundles compatibles juntos; conservar recursos de la copia offline anterior mientras haya clientes activos. Rehacer cachés de configuración/rutas/vistas con el mecanismo existente. Mantener inicialmente `OFFLINE_COLLABORATIVE_CLIENT=false`; propietario conserva su funcionamiento. Tras validar staging, con `OFFLINE_WORKSPACE_ENABLED=true` se puede habilitar `OFFLINE_COLLABORATIVE_CLIENT=true`, sin botón para el productor. No se realizó esa activación externa en esta sesión.
+5. Verificar SMTP/remitente/URLs firmadas con un destinatario de pruebas autorizado. Correo real y OAuth externo no se probaron ni modificaron. Programar de forma protegida el scheduler existente para `bovi:animal-photos-cleanup --limit=20` (entrada cada diez minutos), evitando ejecuciones solapadas. La cola de limpieza permanece aunque Storage falle; no activar notificaciones push como efecto de este despliegue.
+6. En staging repetir revocación con dos cuentas, actualización con pendientes, 419, permisos privados, restauración y confirmación única. Comprobar cámara/PWA instalada en Android/iOS, Safari/Firefox, almacenamiento real, redes inestables y muchas fotografías. Validado aquí: Chromium emulado, hasta 2.000 animales, cuota inyectada y transporte privado simulado; no validaciones físicas. Se conserva el límite técnico preexistente de descarga de 10.000 registros por módulo: excederlo no declara una copia completa y preserva la anterior; no se comprobó ese volumen ni se ofrece capacidad ilimitada.
+
+### Docker: instrucciones pendientes en un entorno aislado
+
+Docker no está instalado (`docker` no encontrado); **no se compiló ni ejecutó la imagen** ni se instalaron herramientas. Desde un checkout aislado, sin .env/secretos de producción:
+
+```sh
+docker build --progress=plain --target runtime -t bovisoft-collaborative:local .
+docker run --rm --network none --entrypoint php bovisoft-collaborative:local -r 'foreach (["pdo_pgsql","pdo_mysql","gd","exif"] as $e) { if (!extension_loaded($e)) { exit(1); } } if (!gd_info()["WebP Support"] || !is_file("public/build/manifest.json")) { exit(2); } echo "Extensiones y build correctos\n";'
+```
+
+El segundo comando reemplaza el entrypoint y no conecta a una base. Para una prueba HTTP posterior, usar únicamente una red y PostgreSQL desechables y almacenamiento de prueba: el entrypoint normal ejecuta migraciones. No arrancar la imagen con variables/URLs de producción. Revisar arranque, rutas cacheadas, carga de fotos y actualización SW en ese entorno antes del despliegue.
+
+### Reversión segura de un despliegue futuro
+
+- Si solo falla el cliente nuevo, desactivar el gate veterinario en servidor, conservar la autorización colaborativa y volver a una **compilación colaborativa compatible**. El gate bloquea el cliente online al revalidar, no puede alcanzar dispositivos desconectados. No revertir a una versión anterior a roles/permisos mientras existan veterinarios.
+- Si hay riesgo de integridad, suspender escrituras del servidor durante la intervención mediante mantenimiento controlado; preservar operaciones locales pendientes. No borrar IndexedDB, caches completas necesarias, fotografías, conflictos, cuarentena, recibos ni auditorías; no rotar APP_KEY para hacer funcionar una copia.
+- Mantener el esquema aditivo y sus datos al revertir código. No ejecutar `migrate:rollback` global ni eliminar tablas/columnas; el down histórico de área puede fallar con nulos y las migraciones nuevas contienen información colaborativa irremplazable. Preferir corrección hacia adelante sobre una versión segura del mismo contrato.
+- No restaurar una copia antigua de base o bucket sobre escrituras posteriores: reconciliar primero diarios, recibos y objetos, en una copia aislada y con un plan de recuperación específico. Las purgas explícitas ya efectuadas solo podrán recuperarse desde respaldos autorizados; no presentarlas como borrados ordinarios reversibles.
+
+### Reproducción y siguientes verificaciones
+
+`tests/run-pilot.php pgsql <filtro>` y `mysql <filtro>` crean/eliminan solo bases desechables. Selección integral ejecutada: AccountRole, FarmCollaboration, FarmInvitations, FarmAudit, FarmTrash, AnimalPhotos, CollaborativeOperations, CollaborativeProfile, WorkspaceSync, PersistentPhotos, WorkspaceSyncPhaseFour y AccountSecurity; las correcciones se repitieron focalizadamente como se indica arriba. Concurrencia nueva: `CollaborativeConcurrencyTest` en PostgreSQL. No volver a ejecutar todo por cambios únicamente documentales.
+
+Chromium: contraseña ficticia temporal mediante `BOVISOFT_BROWSER_TEST_PASSWORD`, `BOVISOFT_COLLABORATIVE_FIXTURE=1` y `tests/run-collaborative-browser.ps1 -Scenario collaborative|revocation|inflight|integrated` (elegir un valor, no ejecutar el texto con barras como un pipeline). `BOVISOFT_INTEGRATION_STAGE=recovery|accounts|trash` segmenta el último. El ejecutor posee y detiene su servidor loopback 8112; no se conecta a la app habitual.
+
+Benchmarks: `collaborative-run.py` es la ejecución inicial progresiva sobre un registro PostgreSQL desechable; no reduce ni reconstruye un conjunto existente. `collaborative-recheck.py` reutiliza el conjunto de 2.000 y repite únicamente las rutas justificadas. `run-collaborative-upgrade.ps1` reutiliza el loader/servidor y checkout estable; modos `upgrade`, `flow` y `memory`, con `-Only stable|current` para reanudar un bloque. `collaborative-report.py` solo consolida evidencia, no ejecuta pruebas. La comparación de heap reutiliza exclusivamente el perfil ficticio de actualización con su comprobante, nunca perfiles personales.
+
+**Estado final local:** implementación de fases 0–9 consolidada; validaciones disponibles de fase 10 ejecutadas y documentación de fase 11 publicada incrementalmente. Sin incidencia reproducida de pérdida/mezcla de datos o 419 en los recorridos ejecutados; no equivale a garantía para plataformas no probadas. La dispersión de latencias exige contraste controlado en staging antes de prometer rendimiento en producción. Pendientes externos: Docker, servicios reales de correo/Storage/OAuth, cámaras/PWA/dispositivos, otros navegadores y capacidad/retención a gran escala. No se inició una fase nueva ni se activó push, realizó merge o despliegue o accedió a producción.
