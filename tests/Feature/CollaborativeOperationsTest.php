@@ -352,4 +352,57 @@ class CollaborativeOperationsTest extends FincasTestCase
         app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$membership->version);
         $this->getJson('/api/buscar?q=BUSQ')->assertOk()->assertJsonPath('total',0);
     }
+
+    public function test_shared_calendar_keeps_original_references_without_exposing_moved_parents(): void
+    {
+        $records=app(WorkspaceRecords::class);$cow=$this->animal($this->farm,'AGENDA-COMPARTIDA');
+        $paddock=$records->write($this->owner,'potreros','create',['finca_id'=>$this->farm->id,'nombre'=>'Potrero agenda','estado'=>'activo']);
+        $data=['finca_id'=>$this->farm->id,'animal_id'=>$cow->id,'potrero_id'=>$paddock->id,'titulo'=>'Agenda compartida','categoria'=>'personalizada','fecha'=>today()->toDateString(),'estado'=>'pendiente','repeticion'=>'ninguna','zona_horaria'=>'America/Bogota','recordatorio_minutos'=>0];
+        $private=$records->write($this->owner,'actividades','create',array_replace($data,['finca_id'=>$this->hidden->id,'animal_id'=>null,'potrero_id'=>null,'titulo'=>'AGENDA-PRIVADA']));
+        $this->login($this->vet);
+        $this->post('/calendario',$data)->assertRedirect();
+        $activity=\App\Models\Actividad::where('finca_id',$this->farm->id)->sole();
+        $this->assertSame($this->owner->id,$activity->user_id);
+        $this->get('/calendario')->assertOk()->assertSee('Agenda compartida')->assertDontSee('AGENDA-PRIVADA');
+        $this->get('/calendario/'.$private->id)->assertNotFound();
+        $move=$this->animalData($this->hidden);$move['nombre']='ANIMAL-AGENDA-PRIVADO';
+        $records->write($this->owner,'animales','update',$move+['base_version'=>1],$cow);
+        $records->write($this->owner,'potreros','update',['finca_id'=>$this->hidden->id,'nombre'=>'POTRERO-AGENDA-PRIVADO','estado'=>'activo','base_version'=>$paddock->fresh()->version],$paddock);
+        $this->get('/calendario/'.$activity->id.'/edit')->assertOk()->assertSee('Animal fuera de tus fincas asignadas')->assertSee('Potrero fuera de tus fincas asignadas')->assertDontSee('ANIMAL-AGENDA-PRIVADO')->assertDontSee('POTRERO-AGENDA-PRIVADO');
+        $this->put('/calendario/'.$activity->id,array_replace($data,['titulo'=>'Agenda corregida','base_version'=>1]))->assertRedirect();
+        $this->assertSame($cow->id,$activity->fresh()->animal_id);
+        $this->assertSame($paddock->id,$activity->fresh()->potrero_id);
+        $this->assertSame($this->farm->id,$activity->fresh()->finca_id);
+        $this->delete('/calendario/'.$activity->id,['base_version'=>2])->assertRedirect('/calendario');
+        $this->assertSoftDeleted($activity);
+    }
+
+    public function test_shared_reproduction_keeps_historical_events_without_private_female_attributes(): void
+    {
+        $records=app(WorkspaceRecords::class);$cow=$this->animal($this->farm,'REPRO-COMPARTIDA');$secret=$this->animal($this->hidden,'REPRO-PRIVADA');
+        $data=['finca_id'=>$this->farm->id,'animal_id'=>$cow->id,'tipo'=>'celo','fecha'=>today()->toDateString(),'dias_gestacion'=>283];
+        $private=$records->write($this->owner,'reproduccion','create',array_replace($data,['finca_id'=>$this->hidden->id,'animal_id'=>$secret->id]));
+        $this->login($this->vet);
+        $this->get('/reproduccion/create')->assertOk()->assertSee('REPRO-COMPARTIDA')->assertDontSee('REPRO-PRIVADA');
+        $this->post('/reproduccion',$data)->assertRedirect();
+        $record=\App\Models\Reproduccion::where('animal_id',$cow->id)->sole();
+        $this->get('/reproduccion/'.$private->id)->assertNotFound();
+        $model=$this->get('/reproduccion')->assertOk()->viewData('model');
+        $this->assertCount(1,$model['reproduccion']);
+        $this->assertSame($cow->client_uuid,$model['reproduccion'][0]['animal_uuid']);
+        $move=$this->animalData($this->hidden);$move['nombre']='HEMBRA-REPRO-PRIVADA';
+        $records->write($this->owner,'animales','update',$move+['base_version'=>1],$cow);
+        $response=$this->get('/reproduccion')->assertOk()->assertDontSee('HEMBRA-REPRO-PRIVADA');
+        $model=$response->viewData('model');
+        $reference=collect($model['animales'])->firstWhere('record_uuid',$cow->client_uuid);
+        $this->assertTrue($reference['historical_reference']);
+        $this->assertArrayNotHasKey('sexo',$reference);
+        $this->assertArrayNotHasKey('estado',$reference);
+        $this->get('/reproduccion/'.$record->id.'/edit')->assertOk()->assertSee('Referencia histórica fuera de tus fincas asignadas')->assertDontSee('HEMBRA-REPRO-PRIVADA');
+        $this->put('/reproduccion/'.$record->id,$data+['observaciones'=>'Corrección histórica','base_version'=>1])->assertRedirect();
+        $this->assertSame($cow->id,$record->fresh()->animal_id);
+        $this->assertSame('Corrección histórica',$record->fresh()->observaciones);
+        $this->get('/animales/'.$cow->id.'/reproduccion')->assertNotFound();
+        $this->get('/reportes/reproduccion')->assertOk()->assertDontSee('HEMBRA-REPRO-PRIVADA');
+    }
 }

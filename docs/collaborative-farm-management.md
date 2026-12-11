@@ -129,6 +129,17 @@ Pruebas nuevas y dependencias afectadas, sin repetir fases 0–2:
 
 Se consultó la documentación oficial de [RLS de PostgreSQL en Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security) y su changelog antes de diseñar la protección de las tablas. No se consultó ninguna base, bucket o configuración de producción. RLS sin políticas públicas complementa las revocaciones de privilegios; el backend Laravel necesita el rol de base autorizado a las tablas. Los usuarios de Laravel no se equiparan a `auth.uid()` de Supabase.
 
+### Continuación de fase 3 · Calendario y Reproducción
+
+Consultas y formularios reutilizan `FarmAccess::module`. Las referencias históricas de animales y potreros trasladados conservan sus identificadores sin exponer atributos actuales ni habilitarlos como nuevas asociaciones. Reproducción mantiene esos eventos en el historial, pero no incorpora referencias desconocidas a su población de hembras elegibles. No se generan predicciones nuevas de parto sobre animales fuera de las fincas asignadas.
+
+Se corrigió la invalidación del modelo reproductivo ante confirmaciones de seguridad de la misma cuenta; se mantiene la limpieza al salir, cambiar de cuenta o abandonar la página. El ejecutor Chromium ahora controla directamente el proceso PHP, rechaza un puerto ocupado y detiene únicamente su propio servidor; evita procesos huérfanos del helper anterior en Windows.
+
+- PostgreSQL: Calendario, fuentes derivadas, Reproducción y dos escenarios colaborativos nuevos, 8 pruebas / 137 aserciones satisfactorias.
+- MariaDB: dos escenarios nuevos, 2 pruebas / 40 aserciones satisfactorias.
+- Chromium 390 px con toque: altas nativas de actividad y celo; traslado del animal desde la cuenta propietaria a una finca privada; correcciones posteriores del evento y actividad mantienen la asociación original sin revelar el nombre privado. Sin errores JavaScript ni desbordamiento. `tests/run-collaborative-browser.ps1 -Scenario planning`, contraseña ficticia mediante variable de entorno; no se exige ningún envío programático del formulario.
+- Build satisfactorio. Sin migraciones ni dependencias nuevas. Dashboard, Alertas, Reportes y descargas colaborativas siguen pendientes; la fase 3 aún no está completa.
+
 ## Publicación y límites
 
 Commits incrementales únicamente en esta rama. Sin merge, despliegue, acceso a producción, correos reales, activación push ni modificación de los worktrees anteriores. No declarar completadas fases que no tienen implementación y evidencia.

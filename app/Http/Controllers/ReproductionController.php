@@ -24,5 +24,5 @@ class ReproductionController extends Controller {
         try{$saved=app(WorkspaceRecords::class)->write($r->user(),'reproduccion',$type,$r->all(),$record);}catch(WorkspaceVersionConflict){return back()->withInput()->withErrors(['version'=>'Este evento cambió. Abre su versión actual antes de guardar.']);}
         return redirect($type==='delete'?'/reproduccion':'/reproduccion/'.$saved->id)->with('success',$type==='delete'?'Evento eliminado.':'Evento reproductivo guardado.');
     }
-    public function animal(Request $r,string $animal){$a=Animal::where('user_id',$r->user()->id)->whereHas('finca',fn($q)=>$q->delUsuario($r->user()->id))->findOrFail($animal);return redirect('/reproduccion?animal_id='.$a->id);}
+    public function animal(Request $r,string $animal){$a=app(\App\Services\FarmAccess::class)->records(Animal::query(),$r->user())->findOrFail($animal);return redirect('/reproduccion?animal_id='.$a->id);}
 }

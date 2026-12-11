@@ -23,12 +23,17 @@ class CalendarController extends Controller
         return view('calendario.index',$this->formData($request)+['fecha'=>$date->toDateString(),'vista'=>$view,'desde'=>$from->toDateString(),'hasta'=>$to->toDateString(),
             'eventos'=>$calendar->forUser($request->user(),$from->toDateString(),$to->toDateString(),$filters),'filtros'=>$filters]);
     }
-    private function formData(Request $request): array
+    private function formData(Request $request, ?Actividad $record=null): array
     {
-        $owner=$request->user()->id;
-        return ['categorias'=>ActividadService::CATEGORIES,'fincas'=>Finca::delUsuario($owner)->orderBy('nombre')->get(),
-            'animales'=>Animal::where('user_id',$owner)->whereHas('finca',fn($f)=>$f->delUsuario($owner))->orderBy('codigo')->get(['id','finca_id','nombre','codigo']),
-            'potreros'=>Potrero::where('user_id',$owner)->whereHas('finca',fn($f)=>$f->delUsuario($owner))->orderBy('nombre')->get(['id','finca_id','nombre'])];
+        $access=app(\App\Services\FarmAccess::class);$actor=$request->user();
+        $farms=$access->farms($actor)->when($record,fn($q)=>$q->where('user_id',$record->user_id))->orderBy('nombre')->get();
+        $animals=$access->records(Animal::query(),$actor)->when($record,fn($q)=>$q->where('user_id',$record->user_id))->orderBy('codigo')->get(['id','finca_id','nombre','codigo']);
+        $paddocks=$access->records(Potrero::query(),$actor)->when($record,fn($q)=>$q->where('user_id',$record->user_id))->orderBy('nombre')->get(['id','finca_id','nombre']);
+        if($record&&$actor->isVeterinarian()){
+            $projection=app(\App\Services\FarmReadProjection::class);$projection->animals(collect([$record]),$actor);$projection->paddocks(collect([$record]),$actor);
+            foreach(['animal'=>$animals,'potrero'=>$paddocks] as $name=>$rows){$reference=$record->getRelation($name);if($reference?->historical_reference&&!$rows->contains('id',$reference->id)){$reference=clone $reference;$reference->finca_id=$record->finca_id;$rows->push($reference);}}
+        }
+        return ['categorias'=>ActividadService::CATEGORIES,'fincas'=>$farms,'animales'=>$animals,'potreros'=>$paddocks];
     }
     private function record(Request $request,string $key): Actividad
     {abort_unless(ctype_digit($key)?filter_var($key,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])!==false:\Illuminate\Support\Str::isUuid($key),404);return app(WorkspaceRecords::class)->find($request->user(),'actividades',$key,uuid:!ctype_digit($key));}
@@ -39,7 +44,7 @@ class CalendarController extends Controller
         abort_unless(CalendarEvents::occursOn($record,$date),404);
         return view('calendario.show',['actividad'=>$record,'ocurrencia'=>$date,'categorias'=>ActividadService::CATEGORIES]);
     }
-    public function edit(Request $request,string $actividad){return view('calendario.form',$this->formData($request)+['actividad'=>$this->record($request,$actividad)]);}
+    public function edit(Request $request,string $actividad){$record=$this->record($request,$actividad);return view('calendario.form',$this->formData($request,$record)+['actividad'=>$record]);}
     public function store(Request $request){return $this->save($request,'create');}
     public function update(Request $request,string $actividad){return $this->save($request,'update',$this->record($request,$actividad));}
     public function destroy(Request $request,string $actividad){return $this->save($request,'delete',$this->record($request,$actividad));}

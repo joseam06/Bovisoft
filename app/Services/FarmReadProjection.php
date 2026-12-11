@@ -9,6 +9,17 @@ use Illuminate\Support\Collection;
 /** Read-only relation projection; never persists or substitutes domain records. */
 class FarmReadProjection
 {
+    public function paddocks(Collection $rows, User $actor): void
+    {
+        if (! $actor->isVeterinarian() || $rows->isEmpty()) return;
+        $paddocks=app(FarmAccess::class)->records(\App\Models\Potrero::query(),$actor)->whereIn('id',$rows->pluck('potrero_id')->filter()->unique())->get()->keyBy('id');
+        foreach($rows as $row){
+            if(!$row->potrero_id){$row->setRelation('potrero',null);continue;}
+            $row->setRelation('potrero',$paddocks->get($row->potrero_id)??(new \App\Models\Potrero)->forceFill([
+                'id'=>$row->potrero_id,'nombre'=>'Potrero fuera de tus fincas asignadas','historical_reference'=>true]));
+        }
+    }
+
     public function animals(Collection $rows, User $actor): void
     {
         if (! $actor->isVeterinarian() || $rows->isEmpty()) return;

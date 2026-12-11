@@ -28,6 +28,11 @@ if (PHP_SAPI === 'cli') {
         $farm=App\Models\Finca::firstOrCreate(['codigo'=>$code],['user_id'=>$person->id,'nombre'=>$code,'activa'=>true,'latitud'=>4.5,'longitud'=>-74]);
         if ($shared) app(App\Services\FarmAccess::class)->grant($person,$vet,$farm->id);
     }
+    $farm=App\Models\Finca::where('codigo','COL-UI-A')->firstOrFail();
+    if(!App\Models\Animal::where('finca_id',$farm->id)->where('estado','activo')->where('tipo','vaca')->exists()){
+        app(App\Services\WorkspaceRecords::class)->write($owner,'animales','create',[
+            'nombre'=>'Hembra ficticia de referencia','tipo'=>'vaca','sexo'=>'hembra','finca_id'=>$farm->id]);
+    }
     echo "Fixture ficticio de colaboración preparado. Correo de pruebas, sin envíos reales.\n";
     exit;
 }
