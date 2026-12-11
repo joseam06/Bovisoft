@@ -30,5 +30,6 @@ export function animalThumbnails(load){
     function clear(){enabled=false;epoch++;observer.disconnect();jobs.length=0;for(const node of urls.keys()){release(node);node.querySelector('img')?.removeAttribute('src');node.querySelector('img').hidden=true;node.querySelector('i').hidden=false;}changes.disconnect();}
     function resume(){enabled=true;seen=new WeakSet();if(main)changes.observe(main,{childList:true,subtree:true});scan();}
     window.addEventListener('bovi:security',clear);window.addEventListener('bovi:pagehide',clear);window.addEventListener('pagehide',clear);
+    window.addEventListener('bovi:access',clear);
     return {scan,clear,resume};
 }

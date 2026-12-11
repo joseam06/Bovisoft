@@ -84,9 +84,11 @@
                 const current=tx.objectStore('vaults').get('automatic:'+actor.accountId);
                 current.onsuccess=()=>{
                     if(current.result?.payload.generation!==actor.generation){failure=new Error('La copia local cambió. Vuelve a abrir la ficha.');tx.abort();return;}
+                    const policy=current.result.payload;
+                    if(payload&&Array.isArray(policy.assetAnimals)&&!policy.assetAnimals.includes(payload.animal)&&!(payload.kind==='source'&&policy.assetFarms?.includes(payload.farm))){failure=new Error('La fotografía no está autorizada en esta copia.');tx.abort();return;}
                     const name='animal-photo:'+actor.accountId+':'+id;
                     if(payload){try{tx.objectStore('vaults').put({accountId:name,payload});result=true;}catch(error){failure=error;tx.abort();}}
-                    else {const read=tx.objectStore('vaults').get(name);read.onsuccess=()=>{result=read.result?.payload;};}
+                    else {const read=tx.objectStore('vaults').get(name);read.onsuccess=()=>{result=read.result?.payload;if(result&&Array.isArray(policy.assetAnimals)&&!policy.assetAnimals.includes(result.animal)){failure=new Error('El acceso a esta fotografía fue retirado.');tx.abort();}};}
                 };
             };
             tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(failure||tx.error);
@@ -112,6 +114,14 @@
                         tx.abort(); return;
                     }
                     tx.objectStore('vaults').put({accountId:'automatic:' + vault.accountId, payload:vault});
+                    if(Array.isArray(vault.assetAnimals)&&JSON.stringify(vault.assetAnimals)!==JSON.stringify(old.result?.payload.assetAnimals)){
+                        const allowed=new Set(vault.assetAnimals),store=tx.objectStore('vaults');
+                        const prefix='animal-photo:'+vault.accountId+':',blocked='blocked-animal-photo:'+vault.accountId+':';
+                        const retire=store.openCursor(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+                        retire.onsuccess=()=>{const cursor=retire.result;if(!cursor)return;const entry=cursor.value;if(!allowed.has(entry.payload.animal)){if(entry.payload.kind==='source')store.put({...entry,accountId:blocked+entry.accountId.slice(prefix.length)});cursor.delete();}cursor.continue();};
+                        const restore=store.openCursor(IDBKeyRange.bound(blocked,blocked+'\uffff'));
+                        restore.onsuccess=()=>{const cursor=restore.result;if(!cursor)return;const entry=cursor.value;if(allowed.has(entry.payload.animal)){store.put({...entry,accountId:prefix+entry.accountId.slice(blocked.length)});cursor.delete();}cursor.continue();};
+                    }
                 };
                 };
                 if(lease){

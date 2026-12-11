@@ -76,6 +76,7 @@ export function animalPhotoUI(adapter){
     },true);
     const clear=()=>{revision++;for(const value of urls)URL.revokeObjectURL(value);urls.clear();document.querySelectorAll('[data-animal-photo] img').forEach(n=>{n.removeAttribute('src');n.hidden=true;});document.querySelectorAll('[data-photo-dialog][open]').forEach(n=>n.close());};
     window.addEventListener('bovi:security',clear);window.addEventListener('bovi:pagehide',clear);window.addEventListener('pagehide',clear);
+    window.addEventListener('bovi:access',clear);
     function selection(form){const root=form.querySelector('[data-photo-embedded]');if(!root)return null;const saved=state(root);return saved.file||saved.remove?{file:saved.file,remove:saved.remove,keys:{photo_uuid:saved.photo,operation_uuid:saved.upload}}:null;}
     refresh();return {refresh,clear,selection};
 }

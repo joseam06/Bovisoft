@@ -21,5 +21,5 @@ export async function assembleSnapshot(first, fetchPage, accountId, state = {par
     try { catalog=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)); }
     catch { throw invalid('El catálogo descargado no es válido.'); }
     if(!Array.isArray(catalog.records)||catalog.records.length!==first.total_records||!catalog.references)throw invalid('El catálogo está incompleto.');
-    return {...last,records:catalog.records,references:catalog.references,complete:true,next_page:null};
+    return {...last,records:catalog.records,references:catalog.references,...(catalog.collaboration?.access?{access:catalog.collaboration.access}:{}),complete:true,next_page:null};
 }

@@ -3,6 +3,7 @@ import {validateDelta} from './protocol.js';
 // significant even when the journal is empty. Keep the old, still-valid cursor.
 export function sameDownloadState(working,delta,accountId,profile=null){
     validateDelta(delta,accountId);
+    if(delta.access&&JSON.stringify(working.access)!==JSON.stringify(delta.access))return false;
     if(delta.has_more||delta.changes.length||JSON.stringify(working.references)!==JSON.stringify(delta.references))return false;
     for(const [module,valid]of Object.entries(delta.valid)){
         const keys=Object.keys(working.base[module]||{}),allowed=new Set(valid);
