@@ -47,6 +47,11 @@ Route::middleware([
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::middleware(App\Http\Middleware\CollaborationOnline::class)->group(function(){
+    Route::get('/administracion/papelera',[App\Http\Controllers\FarmTrashController::class,'index'])->name('trash.index');
+    Route::get('/administracion/papelera/{module}/{uuid}',[App\Http\Controllers\FarmTrashController::class,'show'])->name('trash.show');
+    Route::post('/administracion/papelera/{module}/{uuid}/restaurar',[App\Http\Controllers\FarmTrashController::class,'restore'])->middleware('throttle:20,1')->name('trash.restore');
+    Route::post('/administracion/papelera/{module}/{uuid}/revisar',[App\Http\Controllers\FarmTrashController::class,'review'])->name('trash.review');
+    Route::delete('/administracion/papelera/{module}/{uuid}',[App\Http\Controllers\FarmTrashController::class,'purge'])->middleware('throttle:6,1')->name('trash.purge');
     Route::get('/administracion/auditoria',[App\Http\Controllers\FarmAuditController::class,'index'])->name('audit.index');
     Route::get('/administracion/auditoria/{event}',[App\Http\Controllers\FarmAuditController::class,'show'])->whereNumber('event')->name('audit.show');
     Route::get('/administracion/auditoria/{event}/revertir',[App\Http\Controllers\FarmAuditController::class,'preview'])->whereNumber('event')->name('audit.preview');

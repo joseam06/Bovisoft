@@ -80,6 +80,7 @@ class WorkspaceSync
                     $record = null;
                     $ownerId = $user->id;
                     if ($op['type'] === 'create') {
+                        if(DB::table('farm_purged_records')->where('module',$op['module'])->where('record_uuid',$op['record_uuid'])->exists())return ['status'=>404,'error'=>'record_unavailable'];
                         if ($class::withTrashed()->where('client_uuid', $op['record_uuid'])->exists()) {
                             return ['status' => 409, 'error' => 'record_uuid_exists'];
                         }

@@ -21,6 +21,7 @@ class AuditTrail {
     public function record(Model $record,string $action,?array $before):void {
         if($record instanceof \App\Models\WorkspaceProfile)return;
         $context=app(AuditContext::class)->current;$actor=$context['actor']??Auth::user();
+        if(($context['restoring']['uuid']??null)===$record->client_uuid){$before=$context['restoring']['before'];$action='restore';}
         $after=$this->values($record);$fields=[];
         foreach(array_unique(array_merge(array_keys($before??[]),array_keys($after))) as $field)if(($before[$field]??null)!==($after[$field]??null))$fields[]=$field;
         $this->insert((int)$record->user_id,$actor,$record instanceof Finca?$record->id:$record->finca_id,WorkspaceModules::name($record),

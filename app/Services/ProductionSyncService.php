@@ -64,7 +64,9 @@ class ProductionSyncService
             }
             try {
                 if ($operation['type'] === 'create') {
-                    if (Produccion::withTrashed()->where('client_uuid', $operation['record_uuid'])->exists()) {
+                    if(DB::table('farm_purged_records')->where('module','produccion')->where('record_uuid',$operation['record_uuid'])->exists()){
+                        $result=['status'=>404,'body'=>['error'=>'record_unavailable']];
+                    } elseif (Produccion::withTrashed()->where('client_uuid', $operation['record_uuid'])->exists()) {
                         $result = ['status' => 409, 'body' => ['error' => 'record_uuid_exists']];
                     } else {
                         $record = $this->production->create($user, $operation['data'], $operation['record_uuid']);

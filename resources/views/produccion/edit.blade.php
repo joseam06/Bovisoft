@@ -163,7 +163,7 @@
     {{-- Formulario de eliminación separado, FUERA del form principal --}}
     <div class="mt-4">
         <form action="{{ route('produccion.destroy', $registro) }}" method="POST"
-            onsubmit="return confirm('¿Estás seguro de eliminar este registro de producción? Esta acción no se puede deshacer.')">
+            onsubmit="return confirm('¿Enviar este registro de producción a la papelera del propietario? Se conservará para revisión.')">
             @csrf
             @method('DELETE')
             <input type="hidden" name="base_version" value="{{ $registro->version }}">

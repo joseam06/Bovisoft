@@ -390,7 +390,7 @@
         <!-- FORMULARIO DE ELIMINACIÓN APARTE -->
         <div class="mt-4">
             <form action="{{ route('animales.destroy', $animal->id) }}" method="POST"
-                  onsubmit="return confirm('¿Estás seguro de eliminar a {{ addslashes($animal->nombre ?: $animal->codigo) }}? Esta acción no se puede deshacer.')">
+                  onsubmit="return confirm('¿Enviar este animal a la papelera del propietario? Se conservará para revisión.')">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="base_version" value="{{ $animal->version }}">

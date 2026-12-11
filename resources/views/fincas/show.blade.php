@@ -37,7 +37,7 @@
             <a href="{{ route('fincas.edit', $finca) }}" class="px-6 py-3 bg-white text-red-700 hover:bg-red-50 rounded-xl transition-all font-bold shadow-xl">
                 <i class="fa-solid fa-edit mr-2"></i>Editar
             </a>
-            <form action="{{ route('fincas.destroy', $finca) }}" method="POST" class="inline" onsubmit="return confirm('¿Estás seguro de eliminar esta finca? Esta acción no se puede deshacer.')">
+            <form action="{{ route('fincas.destroy', $finca) }}" method="POST" class="inline" onsubmit="return confirm('¿Enviar esta finca a la papelera del propietario? Se conservará para revisión.')">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="base_version" value="{{ $finca->version }}">

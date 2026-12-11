@@ -199,7 +199,7 @@
         <div>
             <p class="font-bold text-gray-800 text-sm">Eliminar este ingreso</p>
             <p class="text-xs text-gray-500 mt-0.5">
-                Esta acción no se puede deshacer.
+                El ingreso se conservará en la papelera del propietario para revisión.
                 @if($ingreso->tipo === 'venta_animal' && $ingreso->animal)
                     El animal <strong><span data-offline-owner="ingresos" data-offline-field="animal_nombre">{{ $ingreso->animal->nombre ?? $ingreso->animal->codigo }}</span></strong> volverá a estado <strong>Activo</strong>.
                 @endif

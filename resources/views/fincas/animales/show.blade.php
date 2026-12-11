@@ -41,7 +41,7 @@
                 <i class="fa-solid fa-edit mr-2"></i>Editar
             </a>
             <form action="{{ route('animales.destroy', $animal) }}" method="POST" class="inline"
-                  onsubmit="return confirm('¿Estás seguro de eliminar este animal? Esta acción no se puede deshacer.')">
+                  onsubmit="return confirm('¿Enviar este animal a la papelera del propietario? Se conservará para revisión.')">
                 @csrf
                 @method('DELETE')
                 <input type="hidden" name="base_version" value="{{ $animal->version }}">

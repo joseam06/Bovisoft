@@ -38,6 +38,7 @@ class ProductionJournal
     {
         $counter = DB::table('production_code_counters')->where('name', 'production')->lockForUpdate()->first();
         $number = (int) $counter->value + 1;
+        while(DB::table('farm_purged_records')->where('module','produccion')->where('code_hash',hash('sha256','PROD-'.str_pad($number,6,'0',STR_PAD_LEFT)))->exists())$number++;
         DB::table('production_code_counters')->where('name', 'production')->update(['value' => $number]);
 
         return 'PROD-'.str_pad($number, 6, '0', STR_PAD_LEFT);

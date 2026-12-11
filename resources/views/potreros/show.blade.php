@@ -29,7 +29,7 @@
             <a href="{{ route('potreros.edit', $potrero) }}" class="px-6 py-3 bg-white text-red-700 hover:bg-red-50 rounded-xl transition-all font-bold shadow-xl">
                 <i class="fa-solid fa-edit mr-2"></i>Editar
             </a>
-            <form action="{{ route('potreros.destroy', $potrero) }}" method="POST" class="inline" onsubmit="return confirm('¿Estás seguro de eliminar este potrero? Esta acción no se puede deshacer.')">
+            <form action="{{ route('potreros.destroy', $potrero) }}" method="POST" class="inline" onsubmit="return confirm('¿Enviar este potrero a la papelera del propietario? Se conservará para revisión.')">
                 @csrf
                 @method('DELETE') <input type="hidden" name="base_version" value="{{ $potrero->version }}">
                 <button type="submit" class="px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-xl transition-all font-bold shadow-xl">

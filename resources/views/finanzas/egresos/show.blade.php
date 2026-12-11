@@ -207,7 +207,7 @@
     <div class="glass-effect border-4 border-red-200/60 rounded-2xl shadow-xl p-5 flex items-center justify-between">
         <div>
             <p class="font-bold text-gray-800 text-sm">Eliminar este egreso</p>
-            <p class="text-xs text-gray-500 mt-0.5">Esta acción no se puede deshacer.</p>
+            <p class="text-xs text-gray-500 mt-0.5">El egreso se conservará en la papelera del propietario para revisión.</p>
         </div>
         <form action="{{ route('finanzas.egresos.destroy', $egreso->id) }}" method="POST"
             onsubmit="return confirm('¿Eliminar este egreso?')">

@@ -12,7 +12,7 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | 3 · Autorización transversal | Completa en servidor; integración offline de cliente corresponde a fase 9 |
 | 4 · Administración e invitaciones | Implementada y validada localmente; correo real y concurrencia integrada pendientes de fase 10 |
 | 5 · Auditoría y reversión | Núcleo operativo/administrativo y reversión validados; integración de eventos futuros y metadatos locales pendiente |
-| 6 · Papelera y restauración | Pendiente |
+| 6 · Papelera y restauración | Implementada y validada localmente; integración de archivos de fase 7 pendiente |
 | 7 · Fotografías de animales | Pendiente |
 | 8 · Mi perfil | Pendiente |
 | 9 · Colaboración offline | Pendiente |
@@ -50,7 +50,7 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Las fases 3 de servidor y 4 están implementadas y verificadas localmente. La fase 5 ya tiene captura transaccional, interfaz y reversión comprobadas. Continuar con fase 6: papelera del propietario, restauración y purga seguras, integrando sus eventos en `AuditTrail`; después fases 7–11. No reconstruir la auditoría ni el panel. La integración y habilitación del cliente colaborativo sigue en fase 9; no presentar la rama como lista para desplegar.
+Las fases 3 de servidor, 4 y 6 están implementadas y verificadas localmente. La fase 5 tiene captura transaccional, reversión y eventos de papelera. Continuar con fase 7: fotografías individuales, conservación de versiones y archivos al eliminar/restaurar, miniaturas y blobs cifrados en la cola compartida. Después fases 8–11. No reconstruir auditoría, papelera ni panel. El cliente veterinario sigue deshabilitado hasta fase 9; no presentar la rama como lista para desplegar.
 
 Antes de declarar fase 5 completa, integrar eventos de fotografías/perfil al desarrollar fases 7–8 y origen/hora local declarados al adaptar el protocolo del cliente en fase 9. Hoy se distingue escritura online, sistema y protocolo de sincronización; este último puede ser un envío inmediato online o un pendiente. No inferir falsamente que todo envío de ese endpoint fue creado offline. La interfaz lo explica y muestra sin momento local declarado. Los recibos ya emitidos y los wires congelados deben conservar su hash; cualquier metadato nuevo debe ser opcional/versionado y fijarse únicamente al crear operaciones nuevas.
 
@@ -200,6 +200,22 @@ Reversión con previsualización y confirmación explícita, solo propietario, b
 - Build y detector de interfaz satisfactorios. Aún faltan eventos de restauración/purga, fotos/perfil y contexto declarado offline al incorporar esas fases. No se declara auditoría integral de funciones todavía inexistentes ni se habilita el cliente veterinario anticipadamente.
 
 ## Publicación y límites
+
+### Fase 6 · Papelera, restauración y purga
+
+Papelera paginada por módulo/finca, con identidad, responsable conocido desde la auditoría, fecha, estado de revisión, relaciones y dependencias. Los registros anteriores sin autor acreditado se identifican expresamente; no se inventa motivo de eliminación. Revisar y conservar no tiene vencimiento. Aviso interno de registros pendientes al propietario en la API de Alertas; su proyección dentro del cliente offline se integrará en fase 9 junto con las invitaciones.
+
+Restauración exclusiva del propietario bajo bloqueo del diario y registro, conservando ID/UUID/código y una nueva versión. La fila bloqueada se hace visible únicamente dentro de la transacción para reutilizar las validaciones de los servicios existentes; si fallan, se revierte también esa visibilidad. Se restauran primero los padres eliminados. Se preservan atribuciones históricas y se recalcula ocupación. Fincas antiguas sin coordenadas recuperan los nulos originales sin inventar ubicación ni relajar los formularios nuevos. La venta se restaura atómicamente sobre el mismo ingreso y animal, verificando su versión y rechazando ventas nuevas o estados incompatibles; no habilita edición financiera encubierta. Salud/egresos conservan sus vínculos y versiones derivadas.
+
+Purga solo de registros ya eliminados, con comprobación renovada de propiedad, versión, dependencias activas **y recuperables**, código escrito, checkbox y confirmación de identidad existente (contraseña o reautenticación Google). No hay cascadas: también bloquean membresías, genealogía, crías e invitaciones pendientes cuando corresponda. No se fuerza la eliminación de una finca con historial de membresías ni de un padre necesario para otra restauración. Errores dejan el registro intacto.
+
+La purga deja una marca mínima del UUID y hash de código, preserva hashes de recibos e impide resurrecciones/reutilización de identificadores, incluso desde clientes antiguos o un contador restaurado. Minimiza los payloads del diario y de su auditoría, invalida las copias temporales de descarga de las cuentas relacionadas y retira datos de recibos que contenían la entidad. No toca IndexedDB, borradores ni pendientes del dispositivo. El protocolo antiguo de Producción recibe tombstones compatibles. No se eliminaron archivos: las fotografías de animales todavía no existen y su conservación/limpieza se integrará expresamente en fase 7.
+
+Se añadieron `farm_trash_reviews` y `farm_purged_records`, RLS/revocación pública en PostgreSQL e índice de versión por registro para revisar estados sin recorrer repetidamente todo el historial. Las restricciones anteriores no se alteraron. La revisión vuelve a quedar pendiente si cambia la versión eliminada por un efecto asociado. Los textos de eliminación ordinaria ya indican papelera, reservando la advertencia irreversible para la purga.
+
+- PostgreSQL 17.11 y MariaDB 10.4.28: ocho escenarios nuevos, 74 aserciones por motor, ejecutados por grupos afectados. Relaciones y ocupación; restauración de venta y rechazo de sustitución/edición encubierta; bloqueo de referencias recuperables y purga privada; adaptadores Producción/Calendario/Reproducción/Salud/Egresos; rutas/aislamiento/reauth y versión; revisión posterior a efectos; compatibilidad del protocolo antiguo; finca antigua sin ubicación. Las primeras ejecuciones identificaron y corrigieron comparación UUID/varchar en PostgreSQL, fechas ISO frente a Y-m-d y un fixture sanitario que ignoraba los incrementos de versión al vincular egresos.
+- Chromium: veterinario crea/elimina potrero con formularios normales; propietario restaura, revisa y purga con código/contraseña; veterinario confirma disponibilidad y posterior 404. 390/768/1440 sin desbordamiento ni errores JS. Captura móvil revisada y etiquetas/contraste ajustados. Una espera del ejecutor capturaba la URL antes de completar la navegación; se hizo explícita la espera del encabezado, sin ampliar tiempos. `tests/run-collaborative-browser.ps1 -Scenario trash`.
+- Build, detector UI y diff-check satisfactorios. Solo bases desechables y fixture ficticio; ninguna migración sobre la base habitual o producción. Falta prueba de concurrencia real de restaurar/purgar en fase 10 y la integración con fotografías (fase 7) y cliente colaborativo (fase 9).
 
 ### Reanudación desde 9b4eeeb · Carrera del ejecutor
 

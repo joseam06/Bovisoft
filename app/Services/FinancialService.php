@@ -20,6 +20,7 @@ class FinancialService
             return app(WorkspaceJournal::class)->transaction($user->id, fn () => $this->write($user,$module,$type,$input,$record,$uuid));
         }
         // Called by WorkspaceRecords inside the shared owner transaction.
+        abort_if($record&&(int)$record->user_id!==(int)$user->id,404);
         $sale = $record instanceof Ingreso && $record->tipo === 'venta_animal' && $record->animal_id;
         if ($type === 'delete') {
             if ($sale) {
@@ -35,7 +36,12 @@ class FinancialService
             $record->delete();
             return $record;
         }
-        if ($record) throw ValidationException::withMessages(['movimiento' => 'BoviSoft no tiene edición financiera implementada. Revisa el movimiento y su reversión desde sus acciones existentes.']);
+        $restoring=$type==='restore'&&$record!==null;
+        if($restoring){
+            $proof=app(AuditContext::class)->current['restoring']??null;
+            abort_unless(($proof['uuid']??null)===$record->client_uuid&&!empty($proof['before']['deleted_at']),404);
+        }
+        if ($record&&!$restoring) throw ValidationException::withMessages(['movimiento' => 'BoviSoft no tiene edición financiera implementada. Revisa el movimiento y su reversión desde sus acciones existentes.']);
         $income = $module === 'ingresos';
         $rules = ['finca_id' => 'required|integer|min:1', 'animal_id' => 'nullable|integer|min:1',
             'monto' => 'required|numeric|min:0|max:999999999999.99|decimal:0,2', 'fecha' => 'required|date_format:Y-m-d|before_or_equal:today',
@@ -53,7 +59,8 @@ class FinancialService
         }
         $selling = $income && $data['tipo'] === 'venta_animal' && $animal;
         if ($selling) {
-            if ($animal->ingreso_venta_id || $animal->estado === 'vendido' || Ingreso::where('animal_id', $animal->id)->where('tipo', 'venta_animal')->exists()) {
+            if ($restoring&&$animal->estado!=='activo')throw ValidationException::withMessages(['animal_id'=>'Para restaurar esta venta, revisa primero el estado actual del animal.']);
+            if ($animal->ingreso_venta_id || $animal->estado === 'vendido' || Ingreso::where('animal_id', $animal->id)->where('tipo', 'venta_animal')->when($restoring,fn($q)=>$q->where('id','!=',$record->id))->exists()) {
                 throw ValidationException::withMessages(['animal_id' => 'Este animal ya tiene una venta activa. No se reemplazará su vínculo.']);
             }
             if (! isset($data['animal_base_version']) || (int) $data['animal_base_version'] !== (int) $animal->version) {
@@ -62,9 +69,10 @@ class FinancialService
         }
         unset($data['animal_base_version']);
         $class = $income ? Ingreso::class : Egreso::class;
-        $record = new $class($data + ['user_id' => $user->id, 'codigo' => app(WorkspaceJournal::class)->nextCode($module)]);
+        if($restoring)$record->fill($data);
+        else $record = new $class($data + ['user_id' => $user->id, 'codigo' => app(WorkspaceJournal::class)->nextCode($module)]);
         if ($selling) $record->active_sale_animal_id = $animal->id;
-        $record->client_uuid = $uuid;
+        if(!$restoring)$record->client_uuid = $uuid;
         $record->save();
         if ($selling) $animal->fill(['estado' => 'vendido', 'fecha_venta' => $data['fecha'], 'precio_venta' => $data['monto'],
             'ingreso_venta_id' => $record->id, 'potrero_id' => null])->save();

@@ -14,6 +14,7 @@
         <div class="calendar-form-panel"><dt class="text-sm text-gray-600">{{ $label }}</dt><dd class="text-2xl font-bold text-red-800 mt-2">{{ $value }}</dd></div>
         @endforeach
     </dl>
+    <a class="calendar-primary" href="{{ route('trash.index') }}">Revisar papelera</a>
     <section class="calendar-form-panel"><h2 class="text-xl font-bold mb-4">Invitar veterinario</h2>
         <p class="text-sm text-gray-600 mb-4">El acceso se concede cuando el destinatario acepta con su correo verificado. No se publica un directorio de usuarios.</p>
         <form method="POST" action="{{ route('collaboration.invite') }}" class="space-y-4">@csrf

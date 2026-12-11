@@ -27,6 +27,10 @@ class AlertaController extends Controller
                 'fecha_ultima_rotacion' => $p->getRawOriginal('fecha_ultima_rotacion'), 'finca_nombre' => $p->finca->nombre])->all();
         $alerts = collect(\App\Services\AlertRules::generate($records, Carbon::today()->format('Y-m-d'), $paddocks));
         $alerts=$alerts->merge(app(\App\Services\PlanningAlerts::class)->forUser($actor));
+        if($actor->isOwner()&&($pending=app(\App\Services\FarmTrash::class)->unreviewed($actor)))$alerts->push([
+            'id'=>'papelera-pendiente','tipo'=>'papelera','nivel'=>'info','titulo'=>'Registros eliminados pendientes de revisión',
+            'descripcion'=>$pending.' registro(s) permanecen conservados en tu papelera.','animal'=>null,'finca'=>'Papelera del propietario',
+            'fecha'=>today()->format('d/m/Y'),'salud_id'=>null,'url'=>route('trash.index'),'categoria'=>null,'icono'=>'fa-trash-can','color'=>'red']);
         if($actor->isVeterinarian()&&$actor->hasVerifiedEmail()){
             $invites=app(\App\Services\FarmInvitations::class)->inbox($actor)->latest()->get(['id','expires_at']);
             foreach($invites as $invite)$alerts->push(['id'=>'invitacion-'.$invite->id,'tipo'=>'invitacion','nivel'=>'info',

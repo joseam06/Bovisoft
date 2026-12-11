@@ -35,7 +35,8 @@ class WorkspaceJournal
         $counter = DB::table('workspace_code_counters')->where('name', $module)->lockForUpdate()->first();
         $number = (int) $counter->value + 1;
         $prefix = ['fincas' => 'FIN-', 'animales' => 'ANI-', 'potreros' => 'POT-', 'salud' => 'SAL-', 'ingresos' => 'ING-', 'egresos' => 'EGR-','actividades'=>'ACT-','reproduccion'=>'REP-'][$module];
-        while (DB::table($module==='reproduccion'?'reproducciones':$module)->where('codigo', $prefix.str_pad($number, 6, '0', STR_PAD_LEFT))->exists()) {
+        while (DB::table($module==='reproduccion'?'reproducciones':$module)->where('codigo', $prefix.str_pad($number, 6, '0', STR_PAD_LEFT))->exists()
+            || DB::table('farm_purged_records')->where('module',$module)->where('code_hash',hash('sha256',$prefix.str_pad($number,6,'0',STR_PAD_LEFT)))->exists()) {
             $number++;
         }
         DB::table('workspace_code_counters')->where('name', $module)->update(['value' => $number]);

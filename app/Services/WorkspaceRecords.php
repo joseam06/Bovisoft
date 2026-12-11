@@ -73,6 +73,12 @@ class WorkspaceRecords
     private function writeAuthorized(User $user, string $module, string $type, array $input, ?Model $record = null, ?string $uuid = null): Model
     {
         abort_if($module === 'fincas' && ! $user->isOwner(), 404);
+        if($type==='create'&&($uuid||!empty($input['codigo']))){
+            $purged=DB::table('farm_purged_records')->where('module',$module)->where(function($q)use($uuid,$input){
+                if($uuid)$q->orWhere('record_uuid',$uuid);if(!empty($input['codigo']))$q->orWhere('code_hash',hash('sha256',$input['codigo']));
+            })->exists();
+            if($purged)throw ValidationException::withMessages(['registro'=>'Este identificador fue eliminado definitivamente y no se puede reutilizar.']);
+        }
         if ($user->isOwner() || $module === 'perfil') return $this->writeOwned($user, $module, $type, $input, $record, $uuid);
         return DB::transaction(function () use ($user, $module, $type, $input, $record, $uuid) {
             $access = app(FarmAccess::class);
@@ -157,11 +163,12 @@ class WorkspaceRecords
                 return $record;
             }
             $creating = $record === null;
+            $restoring=$record&&(app(AuditContext::class)->current['restoring']['uuid']??null)===$record->client_uuid;
             $rules = $module === 'fincas' ? [
                 'nombre' => 'required|string|max:255', 'area' => 'nullable|numeric|min:0|max:99999999.99',
                 'descripcion' => 'nullable|string|max:20000', 'direccion' => 'nullable|string|max:255',
                 'municipio' => 'nullable|string|max:100', 'departamento' => 'nullable|string|max:100',
-                'latitud' => 'required|numeric|between:-90,90', 'longitud' => 'required|numeric|between:-180,180',
+                'latitud' => ($restoring?'nullable':'required').'|numeric|between:-90,90', 'longitud' => ($restoring?'nullable':'required').'|numeric|between:-180,180',
                 'activa' => 'sometimes|boolean',
             ] : [
                 'numero' => 'nullable|string|max:100', 'nombre' => 'nullable|string|max:255',
