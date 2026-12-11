@@ -21,6 +21,7 @@ import {animalPhotoUI} from './animal-photos';
 import {animalThumbnails} from './animal-thumbnails';
 import {sealPhoto,readPhoto,photoValues,validatePhotoReply} from './sync/photo-assets';
 import {validateReply} from './sync/protocol';
+import {operationContext} from './sync/operation-context';
 
 if (document.getElementById('offline-indicator')) startWorkspace();
 
@@ -115,7 +116,7 @@ function startWorkspace() {
         if(!current.account_id)throw new Error('Inicia sesión antes de guardar la fotografía.');
         if(file)await uploadAnimalPhoto(row,keys,file);
         const operation={operation_uuid:keys.link_operation,record_uuid:row.record_uuid,module:'animales',type:'update',base_version:row.version,data:photoValues(row,photo)};
-        const reply=validateReply(await api('/operations',{account_id:current.account_id,device_uuid:senderId,operation}),operation,current.account_id);
+        const reply=validateReply(await api('/operations',{account_id:current.account_id,device_uuid:senderId,operation,...(keys.client_context?{client_context:keys.client_context}:{})}),operation,current.account_id);
         if(![200,201].includes(reply.status))throw new Error(reply.error+' Tus valores permanecen en el formulario.');
         return {row:reply.record,message:'Fotografía confirmada por el servidor.'};
     }
@@ -636,7 +637,7 @@ function startWorkspace() {
     }
     async function queueValues(module,row,values,delivery={}) {
         const uuid=row?.record_uuid||delivery.recordUuid||crypto.randomUUID();
-        const operationId=crypto.randomUUID(),photoOperation=!row&&delivery.photo_upload?crypto.randomUUID():null;
+        const operationId=crypto.randomUUID(),photoOperation=!row&&delivery.photo_upload?crypto.randomUUID():null,client_context=operationContext(connected());
         delivery.operationId=photoOperation||operationId;delivery.relatedOperations=photoOperation?[operationId]:[];
         if(delivery.immediate)for(const id of [operationId,photoOperation].filter(Boolean))interactiveWrites.add(id);
         try{
@@ -653,8 +654,8 @@ function startWorkspace() {
             if(['ingresos','egresos'].includes(module))validateFinancial(module,values,current);
             if(module==='animales'&&(!current.fincas[values.finca_uuid]||current.fincas[values.finca_uuid].deleted))throw new Error('Selecciona una finca disponible.');
             const dependsOn=working.queue.filter(op=>op.record_uuid===uuid||modules[module].parents.some(parent=>op.module===parent.module&&op.record_uuid===values[parent.field]||parent.module==='animales'&&op.module==='reproduccion'&&op.data.crias?.some(c=>c.record_uuid===values[parent.field]))).map(op=>op.operation_uuid);
-            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn,...(delivery.photo_upload&&row?{photo_upload:delivery.photo_upload}:{})});
-            if(photoOperation)working.queue.push({operation_uuid:photoOperation,record_uuid:uuid,module:'animales',type:'update',base_version:1,data:{...values,photo_uuid:delivery.photo_upload.photo_uuid},before:{...values,record_uuid:uuid,version:1,deleted:false},status:'pending',started:false,dependsOn:[operationId],photo_upload:delivery.photo_upload});
+            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn,client_context,...(delivery.photo_upload&&row?{photo_upload:delivery.photo_upload}:{})});
+            if(photoOperation)working.queue.push({operation_uuid:photoOperation,record_uuid:uuid,module:'animales',type:'update',base_version:1,data:{...values,photo_uuid:delivery.photo_upload.photo_uuid},before:{...values,record_uuid:uuid,version:1,deleted:false},status:'pending',started:false,dependsOn:[operationId],client_context,photo_upload:delivery.photo_upload});
         });
         }catch(failure){interactiveWrites.delete(operationId);interactiveWrites.delete(photoOperation);throw failure;}
         if(!delivery.immediate)notice('Guardado en este dispositivo. Pendiente de sincronizar.');
@@ -992,7 +993,7 @@ function startWorkspace() {
             if (module === 'fincas' && (Object.values(current.animales).some(a => a.finca_uuid === uuid && !a.deleted) || Object.values(current.potreros).some(p => !p.deleted&&p.finca_uuid === uuid))) throw new Error('Mueve o elimina primero los animales y potreros de esta finca.');
             const dependencies = working.queue.filter(op => op.record_uuid === uuid || modules[op.module].parents.some(parent=>parent.module===module&&(op.data[parent.field]===uuid||op.before?.[parent.field]===uuid))).map(op => op.operation_uuid);
             working.queue.push({operation_uuid:delivery.operationId, record_uuid:uuid, module, type:'delete', base_version:record.version,
-                data:{}, before:record, status:'pending', started:false, dependsOn:dependencies});
+                data:{}, before:record, status:'pending', started:false, dependsOn:dependencies,client_context:operationContext(connected())});
         });
         }catch(failure){interactiveWrites.delete(delivery.operationId);throw failure;}
         await finishWrite(module,uuid,delivery,origin,true);
@@ -1027,6 +1028,7 @@ function startWorkspace() {
                 if(op.module==='animales'&&choice==='copy'&&values.photo_uuid)throw new Error('La fotografía pertenece al animal original. Crea primero el nuevo animal y selecciona su imagen desde la ficha; el borrador anterior se conserva.');
                 const photoUpload=affected.find(candidate=>candidate.photo_upload?.photo_uuid===values.photo_uuid)?.photo_upload;
                 working.queue.push({operation_uuid:crypto.randomUUID(), record_uuid:uuid, module:op.module, type,
+                    client_context:operationContext(connected()),
                     ...(type === 'create' ? {} : {base_version:current.version}), data:type === 'delete' ? {} : values,
                     ...(photoUpload?{photo_upload:photoUpload}:{}),
                     before:current, status:'pending', started:false, dependsOn:working.queue.filter(parent=>modules[op.module].parents.some(ref=>parent.module===ref.module&&parent.record_uuid===values[ref.field])).map(parent=>parent.operation_uuid)});
@@ -1119,6 +1121,7 @@ function startWorkspace() {
                     }
                     const result=await leader.request(signal=>api('/operations',{
                         account_id:Number(run.accountId),device_uuid:device,operation:sending.wire,
+                        ...(sending.client_context?{client_context:sending.client_context}:{}),
                     },false,signal));
                     await assertActor(run);
                     await change(working=>acknowledge(working,sending,result,run.accountId));

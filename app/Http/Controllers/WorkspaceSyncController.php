@@ -38,10 +38,10 @@ class WorkspaceSyncController extends Controller
     public function operation(Request $request, WorkspaceSync $sync)
     {
         $this->enabled();
-        $data = $request->validate(['account_id' => 'required|integer', 'device_uuid' => 'required|uuid', 'operation' => 'required|array']);
+        $data = $request->validate(['account_id' => 'required|integer', 'device_uuid' => 'required|uuid', 'operation' => 'required|array','client_context'=>'sometimes|array']);
         abort_unless((int) $data['account_id'] === $request->user()->id, 409, 'La cuenta cambió. Los pendientes se conservan bloqueados.');
 
-        $result = $sync->apply($request->user(), $data['device_uuid'], $data['operation']);
+        $result = $sync->apply($request->user(), $data['device_uuid'], $data['operation'],$data['client_context']??null);
 
         return response()->json($result + [
             'protocol' => 1, 'account_id' => $request->user()->id,

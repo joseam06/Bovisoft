@@ -1,5 +1,6 @@
 // The normal animal detail is the only photo surface. Its operations are
 // delegated to the workspace; a veterinarian's offline client remains gated.
+import {operationContext} from './sync/operation-context';
 export function animalPhotoUI(adapter){
     const states=new WeakMap(),urls=new Set();let revision=0,activeRoot;
     const panel=()=>document.querySelector('[data-animal-photo]');
@@ -34,7 +35,7 @@ export function animalPhotoUI(adapter){
         if(!event.target.matches('[data-photo-input]'))return;
         const root=event.target.closest('[data-animal-photo]'),saved=state(root),file=event.target.files?.[0];if(!file||saved.busy)return;
         if(file.size>5*1024*1024||!/^image\/(jpeg|png|webp|gif)$/.test(file.type)){message(root,'Selecciona JPEG, PNG, WebP o GIF de hasta 5 MB.');event.target.value='';return;}
-        saved.file=file;saved.photo=crypto.randomUUID();saved.upload=crypto.randomUUID();saved.link=crypto.randomUUID();show(root,file);
+        saved.file=file;saved.photo=crypto.randomUUID();saved.upload=crypto.randomUUID();saved.link=crypto.randomUUID();saved.context=null;show(root,file);
         const submit=root.querySelector('[data-photo-save]');if(submit)submit.disabled=false;root.querySelector('[data-photo-full]').hidden=true;saved.remove=false;
         message(root,root.hasAttribute('data-photo-embedded')?'Imagen seleccionada. Se guardará al confirmar el animal.':'Imagen seleccionada. Confirma para guardarla.');
     });
@@ -44,9 +45,10 @@ export function animalPhotoUI(adapter){
         message(root,navigator.onLine?'Guardando…':'Guardando en este dispositivo…');let feedback;
         try{
             saved.link ||= crypto.randomUUID();
-            const outcome=await adapter.save(saved.row,remove?null:saved.file,{photo_uuid:saved.photo,operation_uuid:saved.upload,link_operation:saved.link});
+            saved.context ||= operationContext(navigator.onLine);
+            const outcome=await adapter.save(saved.row,remove?null:saved.file,{photo_uuid:saved.photo,operation_uuid:saved.upload,link_operation:saved.link,client_context:saved.context});
             saved.file=null;root.querySelectorAll('[data-photo-input]').forEach(n=>n.value='');
-            if(outcome?.row)saved.row=outcome.row;saved.link=null;
+            if(outcome?.row)saved.row=outcome.row;saved.link=null;saved.context=null;
             feedback=outcome?.message||'Guardado en este dispositivo. Pendiente de sincronizar.';
         }catch(failure){feedback=failure.message;}
         finally{saved.busy=false;controls.forEach(n=>n.disabled=false);root.querySelector('[data-photo-save]').disabled=!saved.file;await refresh(saved.row);if(feedback)message(root,feedback);}

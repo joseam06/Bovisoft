@@ -35,7 +35,7 @@ class AuditTrail {
             'module'=>$module,'action'=>$action,'record_uuid'=>$uuid,'record_version'=>$version,'operation_uuid'=>$context['operation']??(string)Str::uuid(),
             'source'=>$context['source']??(app()->runningInConsole()?'sistema':'online'),'reverts_event_id'=>$context['reverts']??null,
             'before_values'=>$before===null?null:json_encode($before,JSON_THROW_ON_ERROR),'after_values'=>$after===null?null:json_encode($after,JSON_THROW_ON_ERROR),
-            'changed_fields'=>json_encode($fields,JSON_THROW_ON_ERROR),'confirmed_at'=>now(),'declared_at'=>null]);
+            'changed_fields'=>json_encode($fields,JSON_THROW_ON_ERROR),'confirmed_at'=>now(),'declared_at'=>$context['declared_at']??null]);
     }
     public function administrative(User $owner,User $actor,?int $farm,string $module,string $action,string $uuid,int $version,?array $before,array $after):void {
         $fields=array_values(array_filter(array_unique(array_merge(array_keys($before??[]),array_keys($after))),fn($f)=>($before[$f]??null)!==($after[$f]??null)));

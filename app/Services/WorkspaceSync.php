@@ -30,10 +30,19 @@ class WorkspaceSync
 
     public function __construct(private readonly WorkspaceJournal $journal, private readonly WorkspaceRecords $records) {}
 
-    public function apply(User $user, string $device, array $input): array
+    public function apply(User $user, string $device, array $input, ?array $clientContext=null): array
     {
+        // Advisory envelope metadata stays outside the domain operation/hash.
+        // Old frozen wires and receipts remain byte-for-byte compatible.
+        $context=$clientContext===null?null:Validator::make(['context'=>$clientContext],[
+            'context'=>'required|array:version,origin,executed_at',
+            'context.version'=>'required|integer|in:1','context.origin'=>'required|in:online,offline',
+            'context.executed_at'=>['required','string','max:24','regex:/^[1-9][0-9]{3}-/','date_format:Y-m-d\\TH:i:s.v\\Z'],
+        ])->validate()['context'];
+        $declared=$context?\Carbon\CarbonImmutable::parse($context['executed_at'])->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s'):null;
         $operation=isset($input['operation_uuid'])&&Str::isUuid($input['operation_uuid'])?strtolower($input['operation_uuid']):null;
-        return app(AuditContext::class)->run($user,fn()=>$this->applyOperation($user,$device,$input),$operation,request()->is('api/offline/*')?'sincronizacion':'online');
+        $source=$context?'sync_'.$context['origin'].'_declarado':(request()->is('api/offline/*')?'sincronizacion':'online');
+        return app(AuditContext::class)->run($user,fn()=>$this->applyOperation($user,$device,$input),$operation,$source,declaredAt:$declared);
     }
 
     private function applyOperation(User $user, string $device, array $input): array

@@ -9,6 +9,28 @@ use Tests\FincasTestCase;
 class FarmAuditTest extends FincasTestCase {
     use RefreshDatabase;
     private function login(User $user):void {Auth::forgetGuards();session()->forget(['password_hash_web','password_hash_sanctum','account_version','account_version_user']);$this->actingAs($user);}
+    public function test_client_context_preserves_domain_hash_and_first_confirmed_declaration():void {
+        $this->withoutVite();$owner=User::factory()->create();$vet=User::factory()->make();$vet->forceFill(['account_role'=>'veterinario'])->save();
+        $farm=Finca::create(['user_id'=>$owner->id,'codigo'=>'AUD-CTX','nombre'=>'Contexto ficticio','activa'=>true]);app(FarmAccess::class)->grant($owner,$vet,$farm->id);$this->login($vet);
+        $device=(string)Str::uuid();$op=['operation_uuid'=>(string)Str::uuid(),'record_uuid'=>(string)Str::uuid(),'module'=>'animales','type'=>'create','data'=>['finca_uuid'=>$farm->client_uuid,'nombre'=>'Contexto declarado','tipo'=>'vaca','sexo'=>'hembra']];
+        $context=['version'=>1,'origin'=>'offline','executed_at'=>'2026-12-10T12:30:00.123Z'];
+        $reply=$this->postJson('/api/offline/v1/workspace/operations',['account_id'=>$vet->id,'device_uuid'=>$device,'operation'=>$op,'client_context'=>$context])->assertOk()->assertJsonPath('status',201)->json();
+        $event=FarmAuditEvent::where('operation_uuid',$op['operation_uuid'])->sole();$before=$event->getRawOriginal();
+        $hash=DB::table('workspace_sync_receipts')->where('user_id',$vet->id)->where('operation_uuid',$op['operation_uuid'])->value('request_hash');
+        $this->assertSame('sync_offline_declarado',$event->source);$this->assertSame($vet->id,$event->actor_id);$this->assertSame($owner->id,$event->owner_id);$this->assertSame('2026-12-10T12:30:00+00:00',$event->declared_at->utc()->toIso8601String());
+        $again=$this->postJson('/api/offline/v1/workspace/operations',['account_id'=>$vet->id,'device_uuid'=>$device,'operation'=>$op,'client_context'=>array_replace($context,['origin'=>'online','executed_at'=>'2026-12-11T10:00:00.000Z'])])->assertOk()->json();
+        $this->assertSame($reply,$again);$this->assertSame($before,$event->fresh()->getRawOriginal());$this->assertSame($hash,DB::table('workspace_sync_receipts')->where('user_id',$vet->id)->where('operation_uuid',$op['operation_uuid'])->value('request_hash'));
+        $this->assertSame(1,FarmAuditEvent::where('operation_uuid',$op['operation_uuid'])->count());
+        $sync=app(WorkspaceSync::class);$old=array_replace($op,['operation_uuid'=>(string)Str::uuid(),'record_uuid'=>(string)Str::uuid()]);$legacy=$sync->apply($vet,$device,$old);
+        $this->assertSame($legacy,$sync->apply($vet,$device,$old,$context));$this->assertNull(FarmAuditEvent::where('operation_uuid',$old['operation_uuid'])->sole()->declared_at);
+        $changed=$op;$changed['data']['nombre']='No debe escribir';$this->assertSame('operation_uuid_reused',$sync->apply($vet,$device,$changed,$context)['error']);
+        foreach([['executed_at'=>'0000-01-01T00:00:00.000Z'],['executed_at'=>'2026-99-10T12:30:00.123Z'],['executed_at'=>'ayer'],['origin'=>'propietario'],['version'=>2],['actor_id'=>$owner->id]] as $invalid){
+            $new=array_replace($op,['operation_uuid'=>(string)Str::uuid(),'record_uuid'=>(string)Str::uuid()]);
+            $this->postJson('/api/offline/v1/workspace/operations',['account_id'=>$vet->id,'device_uuid'=>$device,'operation'=>$new,'client_context'=>array_replace($context,$invalid)])->assertUnprocessable();
+        }
+        $this->assertSame(2,Animal::count());$this->assertSame([],app(AuditContext::class)->current);
+        $this->login($owner);$this->get('/administracion/auditoria/'.$event->id)->assertOk()->assertSee('según lo declarado por el navegador')->assertSee('El reloj del dispositivo puede ser inexacto');
+    }
     public function test_actor_receipt_reversal_versions_and_owner_isolation():void {
         $this->withoutVite();$owner=User::factory()->create();$other=User::factory()->create();$vet=User::factory()->make();$vet->forceFill(['account_role'=>'veterinario'])->save();
         $farm=Finca::create(['user_id'=>$owner->id,'codigo'=>'AUD-FIN','nombre'=>'Auditoría','activa'=>true,'latitud'=>4,'longitud'=>-74]);
