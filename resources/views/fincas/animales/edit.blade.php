@@ -30,6 +30,12 @@
             @method('PUT')
             <input type="hidden" name="base_version" value="{{ old('base_version', $animal->version) }}">
 
+            @if(($offlineTemplate ?? false) || auth()->user()?->isOwner())
+                @include('fincas.animales.photo', ['embedded'=>true])
+            @else
+                <p class="text-sm text-gray-700 mb-6">Puedes cambiar la fotografía desde la ficha del animal.</p>
+            @endif
+
             <!-- ── SECCIÓN: Información Básica ── -->
             <div class="mb-8">
                 <div class="flex items-center mb-6 pb-4 border-b-2 border-red-200">

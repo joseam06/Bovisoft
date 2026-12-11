@@ -635,9 +635,10 @@ function startWorkspace() {
         main.querySelectorAll('button').forEach(button=>{if(button.querySelector('.fa-camera,.fa-folder-open'))button.dataset.onlineOnly='true';});
     }
     async function queueValues(module,row,values,delivery={}) {
-        const uuid=row?.record_uuid||crypto.randomUUID();
-        const operationId=crypto.randomUUID();delivery.operationId=operationId;
-        if(delivery.immediate)interactiveWrites.add(operationId);
+        const uuid=row?.record_uuid||delivery.recordUuid||crypto.randomUUID();
+        const operationId=crypto.randomUUID(),photoOperation=!row&&delivery.photo_upload?crypto.randomUUID():null;
+        delivery.operationId=photoOperation||operationId;delivery.relatedOperations=photoOperation?[operationId]:[];
+        if(delivery.immediate)for(const id of [operationId,photoOperation].filter(Boolean))interactiveWrites.add(id);
         try{
         await mutate(working=>{
             const current=projected(working);
@@ -652,9 +653,10 @@ function startWorkspace() {
             if(['ingresos','egresos'].includes(module))validateFinancial(module,values,current);
             if(module==='animales'&&(!current.fincas[values.finca_uuid]||current.fincas[values.finca_uuid].deleted))throw new Error('Selecciona una finca disponible.');
             const dependsOn=working.queue.filter(op=>op.record_uuid===uuid||modules[module].parents.some(parent=>op.module===parent.module&&op.record_uuid===values[parent.field]||parent.module==='animales'&&op.module==='reproduccion'&&op.data.crias?.some(c=>c.record_uuid===values[parent.field]))).map(op=>op.operation_uuid);
-            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn,...(delivery.photo_upload?{photo_upload:delivery.photo_upload}:{})});
+            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn,...(delivery.photo_upload&&row?{photo_upload:delivery.photo_upload}:{})});
+            if(photoOperation)working.queue.push({operation_uuid:photoOperation,record_uuid:uuid,module:'animales',type:'update',base_version:1,data:{...values,photo_uuid:delivery.photo_upload.photo_uuid},before:{...values,record_uuid:uuid,version:1,deleted:false},status:'pending',started:false,dependsOn:[operationId],photo_upload:delivery.photo_upload});
         });
-        }catch(failure){interactiveWrites.delete(operationId);throw failure;}
+        }catch(failure){interactiveWrites.delete(operationId);interactiveWrites.delete(photoOperation);throw failure;}
         if(!delivery.immediate)notice('Guardado en este dispositivo. Pendiente de sincronizar.');
         return uuid;
     }
@@ -678,7 +680,7 @@ function startWorkspace() {
         let result='pending';
         try{
             if(delivery.immediate)result=await confirmInteractive(delivery.operationId);
-        }finally{interactiveWrites.delete(delivery.operationId);queueSignature='';renderControls();}
+        }finally{for(const id of [delivery.operationId,...(delivery.relatedOperations||[])])interactiveWrites.delete(id);queueSignature='';renderControls();}
         if(result==='rejected'){
             error('El servidor no confirmó el cambio. Revisa el error o conflicto mostrado; tus valores se conservan.');return;
         }
@@ -721,7 +723,13 @@ function startWorkspace() {
         if(prior&&(data.queue.some(op=>op.operation_uuid===prior.operationId)||data.base[module][prior.uuid])){
             interactiveWrites.add(prior.operationId);await finishWrite(module,prior.uuid,{...prior,immediate:connected()},origin);return;
         }
-        const delivery={immediate:connected()},uuid=await queueValues(module,row,values,delivery);
+        const delivery={immediate:connected()},photo=module==='animales'&&photoUI.selection(form);
+        if(photo?.file){
+            delivery.recordUuid=row?.record_uuid||crypto.randomUUID();
+            await persistPhoto({record_uuid:delivery.recordUuid},photo.keys.photo_uuid,'source',photo.file);
+            delivery.photo_upload=photo.keys;if(row)values.photo_uuid=photo.keys.photo_uuid;
+        }else if(photo?.remove)values.photo_uuid=null;
+        const uuid=await queueValues(module,row,values,delivery);
         submittedForms.set(form,{...delivery,uuid});
         await finishWrite(module,uuid,delivery,origin);
     }
@@ -1254,7 +1262,7 @@ function startWorkspace() {
             if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload))await automaticDownload();
             if(restored&&connected()&&session?.workspace_enabled){
                 const profile=await accountProfile();
-                if(!data.views?.animales?.show?.includes('data-animal-photo')){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}
+                if(!data.views?.animales?.create?.includes('data-photo-embedded')){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}
                 else if(JSON.stringify(profile)!==JSON.stringify(data.profile))await mutate(working=>{working.profile=profile;});
                 applyProfile(data.profile);
             }

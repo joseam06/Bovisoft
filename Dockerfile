@@ -9,12 +9,13 @@ RUN apt-get update && apt-get install -y \
     libgd-dev \
     libpng-dev \
     libjpeg-dev \
+    libwebp-dev \
     libfreetype6-dev \
     libcurl4-openssl-dev \
     libonig-dev \
     curl \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install pdo pdo_mysql pdo_pgsql zip gd curl mbstring opcache \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install pdo pdo_mysql pdo_pgsql zip gd exif curl mbstring opcache \
     && rm -rf /var/lib/apt/lists/*
 
 # Habilitar mod_rewrite de Apache

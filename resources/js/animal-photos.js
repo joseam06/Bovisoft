@@ -35,8 +35,8 @@ export function animalPhotoUI(adapter){
         const root=event.target.closest('[data-animal-photo]'),saved=state(root),file=event.target.files?.[0];if(!file||saved.busy)return;
         if(file.size>5*1024*1024||!/^image\/(jpeg|png|webp|gif)$/.test(file.type)){message(root,'Selecciona JPEG, PNG, WebP o GIF de hasta 5 MB.');event.target.value='';return;}
         saved.file=file;saved.photo=crypto.randomUUID();saved.upload=crypto.randomUUID();saved.link=crypto.randomUUID();show(root,file);
-        root.querySelector('[data-photo-save]').disabled=false;root.querySelector('[data-photo-full]').hidden=true;
-        message(root,'Imagen seleccionada. Confirma para guardarla.');
+        const submit=root.querySelector('[data-photo-save]');if(submit)submit.disabled=false;root.querySelector('[data-photo-full]').hidden=true;saved.remove=false;
+        message(root,root.hasAttribute('data-photo-embedded')?'Imagen seleccionada. Se guardará al confirmar el animal.':'Imagen seleccionada. Confirma para guardarla.');
     });
     async function save(root,remove=false){
         const saved=state(root);if(saved.busy||!remove&&!saved.file)return;
@@ -58,7 +58,14 @@ export function animalPhotoUI(adapter){
     document.addEventListener('click',async event=>{
         const button=event.target.closest('[data-photo-remove],[data-photo-full],[data-photo-close]');if(!button)return;
         event.preventDefault();const root=button.closest('[data-animal-photo]');
-        if(button.hasAttribute('data-photo-remove'))return save(root,true);
+        if(button.hasAttribute('data-photo-remove')){
+            if(root.hasAttribute('data-photo-embedded')){
+                const saved=state(root);saved.file=null;saved.remove=true;const img=root.querySelector('[data-photo-preview]');release(img.src);img.hidden=true;
+                root.querySelector('[data-photo-empty]').hidden=false;root.querySelector('[data-photo-empty]').textContent='Se quitará al guardar el animal. Las versiones anteriores se conservan.';message(root,'Confirma el formulario del animal para quitar la fotografía.');
+                root.querySelector('[data-photo-input]').dispatchEvent(new Event('input',{bubbles:true}));return;
+            }
+            return save(root,true);
+        }
         const dialog=root.querySelector('[data-photo-dialog]');
         if(button.hasAttribute('data-photo-close')){release(root.querySelector('[data-photo-large]').src);dialog.close();return;}
         button.disabled=true;
@@ -67,5 +74,6 @@ export function animalPhotoUI(adapter){
     },true);
     const clear=()=>{revision++;for(const value of urls)URL.revokeObjectURL(value);urls.clear();document.querySelectorAll('[data-animal-photo] img').forEach(n=>{n.removeAttribute('src');n.hidden=true;});document.querySelectorAll('[data-photo-dialog][open]').forEach(n=>n.close());};
     window.addEventListener('bovi:security',clear);window.addEventListener('bovi:pagehide',clear);window.addEventListener('pagehide',clear);
-    refresh();return {refresh,clear};
+    function selection(form){const root=form.querySelector('[data-photo-embedded]');if(!root)return null;const saved=state(root);return saved.file||saved.remove?{file:saved.file,remove:saved.remove,keys:{photo_uuid:saved.photo,operation_uuid:saved.upload}}:null;}
+    refresh();return {refresh,clear,selection};
 }

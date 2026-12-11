@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('roles','operations','production','health','finance','planning','insights','administration','audit','confirmation-race','trash','photos','thumbnails')][string]$Scenario='planning',
+    [ValidateSet('roles','operations','production','health','finance','planning','insights','administration','audit','confirmation-race','trash','photos','thumbnails','photo-forms')][string]$Scenario='planning',
     [ValidateRange(1024,65535)][int]$Port=8112,
     [string]$RuntimeRoot=(Join-Path $env:LOCALAPPDATA 'BoviSoftTestTools/browser')
 )
@@ -17,13 +17,13 @@ Set-Location -LiteralPath $root
 $probe=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
 $probe.Server.ExclusiveAddressUse=$true
 try { $probe.Start() } finally { $probe.Stop() }
-$fixture = if ($Scenario -eq 'thumbnails') { 'prepare-thumbnails' } else { 'prepare' }
+$fixture = if ($Scenario -in @('thumbnails','photo-forms')) { 'prepare-thumbnails' } else { 'prepare' }
 & rtk proxy php tests/manual/collaboration.php $fixture
 if ($LASTEXITCODE -ne 0) { throw 'Fictitious fixture preparation failed.' }
 $token=[Guid]::NewGuid().ToString('N')
 $stdout=Join-Path $env:TEMP ('bovisoft-collaboration-'+$token+'.out')
 $stderr=Join-Path $env:TEMP ('bovisoft-collaboration-'+$token+'.err')
-$script=@{roles='account_roles';operations='collaborative_operations';production='collaborative_production';health='collaborative_health';finance='collaborative_finance';planning='collaborative_planning';insights='collaborative_insights';administration='collaborative_administration';audit='collaborative_audit';'confirmation-race'='sync_confirmation_race';trash='collaborative_trash';photos='collaborative_photos';thumbnails='animal_thumbnails'}[$Scenario]
+$script=@{roles='account_roles';operations='collaborative_operations';production='collaborative_production';health='collaborative_health';finance='collaborative_finance';planning='collaborative_planning';insights='collaborative_insights';administration='collaborative_administration';audit='collaborative_audit';'confirmation-race'='sync_confirmation_race';trash='collaborative_trash';photos='collaborative_photos';thumbnails='animal_thumbnails';'photo-forms'='animal_photo_forms'}[$Scenario]
 $server=$null
 try {
     # Direct process ownership, no intermediary cmd.exe or undrained PIPE.

@@ -25,6 +25,12 @@
         <form action="{{ route('animales.store') }}" method="POST">
             @csrf
 
+            @if(($offlineTemplate ?? false) || auth()->user()?->isOwner())
+                @include('fincas.animales.photo', ['embedded'=>true])
+            @else
+                <p class="text-sm text-gray-700 mb-6">Después de registrar el animal puedes agregar su fotografía desde la ficha.</p>
+            @endif
+
             <!-- ── SECCIÓN: Información Básica ── -->
             <div class="mb-8">
                 <div class="flex items-center mb-6 pb-4 border-b-2 border-red-200">
