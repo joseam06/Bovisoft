@@ -13,10 +13,10 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | 4 · Administración e invitaciones | Implementada y validada localmente; correo real y concurrencia integrada pendientes de fase 10 |
 | 5 · Auditoría y reversión | Implementada y validada localmente, incluidos perfil, papelera, fotos y declaraciones locales; validación integral de fase 10 pendiente |
 | 6 · Papelera y restauración | Implementada y validada localmente; conservación y limpieza de fotos integradas |
-| 7 · Fotografías de animales | Servidor, ficha, miniaturas y formularios del propietario validados. Integración en formularios y offline veterinarios pendiente de fase 9 |
+| 7 · Fotografías de animales | Implementadas y verificadas localmente, incluidos formularios, borradores y offline veterinarios; cámara/dispositivos físicos pendientes |
 | 8 · Mi perfil | Implementada y validada localmente; integración offline veterinaria se cierra en fase 9 |
-| 9 · Colaboración offline | En curso: primitivas de manifiestos/cuarentena/activos probadas; integración veterinaria todavía deshabilitada |
-| 10 · Validación integrada y actualización | Pendiente |
+| 9 · Colaboración offline | Implementada y verificada en fixture aislado; gate de despliegue apagado por defecto, sin activar en producción |
+| 10 · Validación integrada y actualización | En ejecución: servidor, recorridos Chromium y actualización con pendientes verificados; benchmarks y cierre documental en consolidación |
 | 11 · Cierre y publicación | En ejecución incremental |
 
 ## Arquitectura de implementación
@@ -49,6 +49,8 @@ Pruebas focalizadas en bases desechables: migración con cuentas anteriores; rol
 Una desconexión impide conocer una revocación nueva: no prometer bloqueo remoto instantáneo de un navegador desconectado. Al reconectar, validar identidad y permisos antes de enviar y aplicar el manifiesto de acceso antes de exponer datos descargados. Las operaciones administrativas requieren Internet. La política específica de acceso veterinario desconectado se cerrará con la fase 9 sin imponer caducidades arbitrarias al propietario.
 
 ## Continuación exacta
+
+**Actualización del 11 de diciembre, posterior a `a27fffa`:** la integración veterinaria de fases 7/9 pasó los grupos adversariales, cierre/reapertura, conflictos, reintentos, restauraciones, cuentas/sesiones y fotografía en vuelo. El gate sigue apagado fuera del fixture por despliegue gradual, no por ausencia de implementación. La actualización real estable→colaborativa conservó IndexedDB, generación, cuenta, wire y operación pendiente y confirmó el cambio. Continuar con la comparación móvil de rendimiento en curso, consolidar sus artefactos y documentación de actualización/reversión. Los párrafos de continuación anteriores que siguen abajo son historial y quedan sustituidos por este estado y la tabla inicial; no repetir sus implementaciones.
 
 Las fases 3 de servidor, 4 y 6 están implementadas y verificadas localmente. La fase 5 tiene captura transaccional, reversión y eventos de papelera/fotografías. Fase 7: servidor `fdd9b0e`, ficha/blobs `705e306`, miniaturas `e5365c3` y formularios del propietario integrados después. Continuar con fases 8–11 y terminar el selector en formularios veterinarios al integrar el cliente compartido en fase 9. No reconstruir auditoría, papelera ni panel. El cliente veterinario sigue deshabilitado offline; las fotos online desde su ficha sí usan el protocolo común. No presentar la rama como lista para desplegar.
 
@@ -314,3 +316,19 @@ Chromium `revocation`: satisfactorio el recorrido completo de dos propietarios, 
 La validación integrada del servidor ejecutó 74 escenarios en PostgreSQL y MariaDB. Detectó una aserción anterior que exigía un delta vacío aunque ahora se publica el perfil propio inicial. Se adapta para comprobar su UUID/propietario y nombre; no se modifica el servicio ni se toleran datos de otras cuentas. Su repetición focalizada está pendiente al escribir este checkpoint. MariaDB omite expresamente el escenario de concurrencia que requiere PostgreSQL.
 
 `OFFLINE_COLLABORATIVE_CLIENT` permanece apagado por defecto; solo el fixture aislado habilita la integración. Pendientes antes del cierre: grupo Chromium de conflictos/recibos/restauración/sesiones/reapertura real, pruebas finales de actualización y rendimiento equivalentes al checkout estable existente, y documentación de despliegue/reversión. Docker no está instalado en el entorno; no se ha compilado la imagen. No se verificaron cámaras ni dispositivos físicos.
+
+### Validación integrada de permisos, archivos y sesiones
+
+El grupo nuevo Chromium comprobó cierre y reapertura **del navegador completo**, usando un perfil persistente temporal: operación y foto pendientes conservadas. Conflicto propietario/veterinario, decisión explícita y envío revisado satisfactorios. Pérdida de respuesta después del commit y dos pestañas: mismo wire/UUID y misma versión confirmada al reintentar. Eliminación offline, deshacer, posterior borrado, papelera del propietario y restauración remota: mismo UUID y fotografía. El grupo de cuentas comprobó logout offline, bloqueo de la otra pestaña, acceso de otra cuenta sin acceso al lector privado anterior y retorno del veterinario con su pendiente, incluyendo un formulario de login cuya sesión fue invalidada en servidor: sin 419.
+
+Se corrigieron exclusivamente esperas/selectores de los ejecutores: atributo de imagen, esperar el commit de deshacer antes de navegar, cuerpo bloqueado sin `main`, carga del store tras navegación y URL de logout offline (no promete redirección automática a la landing). No se ampliaron timeouts ni se cambiaron reglas del producto para hacer pasar pruebas. El escenario se puede segmentar con `BOVISOFT_INTEGRATION_STAGE=recovery|accounts` para repetir solo el bloque fallido, sin repetir los demás.
+
+`inflight` retuvo una respuesta privada **200** antes de revocar la finca; después del retiro se entregaron los bytes atrasados. No se volvieron a mostrar ni persistir; lector privado denegado. Las peticiones nuevas recibieron denegación del servidor. Sin errores JavaScript. El primer ejecutor exigía incorrectamente 200 también a las peticiones posteriores a la revocación; se corrigió el interceptor para entregar esa denegación real.
+
+Servidor: las otras pruebas de la selección de 74 escenarios pasaron en ambos motores; la aserción antigua de delta/perfil se corrigió y sus dos casos pasaron en PostgreSQL y MariaDB (38 aserciones por motor). Nuevo caso de gate/sesión: 1/16 por motor; comprueba allowlist, revocación individual, `no-store` y que el protocolo antiguo de leche siga siendo solo del propietario. Una prueba específicamente PostgreSQL se omite en MariaDB, sin presentarla como ejecutada allí. No se repitieron suites ajenas.
+
+Gate de despliegue documentado en `.env.example`: `OFFLINE_COLLABORATIVE_CLIENT=false`. Con `OFFLINE_WORKSPACE_ENABLED=true` y ese gate `true`, el veterinario utiliza automáticamente las mismas vistas, cola y almacenamiento; las pruebas lo habilitan únicamente en el fixture. No se cambió el .env habitual ni producción. Antes de activarlo fuera del fixture deben publicarse y comprobarse juntos los recursos nuevos y el servidor. Las operaciones administrativas permanecen exclusivamente online y denegadas al veterinario.
+
+Se cerró además el retiro de comparaciones/HTML cuando se retira un registro (traslado o borrado) **sin cambiar la membresía de la finca**. Conserva el archivo cifrado y solo lo recupera explícitamente al volver el registro a `valid`; no confunde una restauración con una operación nueva. Once escenarios Node de barrera/colaboración, incluido este caso nuevo, satisfactorios. La compilación posterior terminó correctamente. Las pruebas SQL previas no se invalidan: no se modificaron servicios, migraciones ni consultas.
+
+La última comprobación de cuentas verifica también el nombre definitivo, la cuenta de todos los envíos del pendiente y exactamente **una versión aplicada**. Observó dos intentos HTTP con el mismo UUID/wire/cuenta; no dos escrituras. No se exige un único intento de red ni se debilitan los guardas de confirmación para ocultar reintentos. El recorrido terminó satisfactorio, sin 419. El contraste de respuesta perdida del otro bloque también comprobó el recibo estable y la versión única.

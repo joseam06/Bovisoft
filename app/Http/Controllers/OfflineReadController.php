@@ -24,8 +24,8 @@ class OfflineReadController extends Controller
     public function session(Request $request)
     {
         $recordsAllowed=$request->user()?->canAccessRecords()??false;
-        // Release gate remains off by default until the collaborative client
-        // has passed its security scenarios. The legacy milk API stays owner-only.
+        // Staged rollout requires compatible server and browser resources.
+        // The legacy milk API stays owner-only, even when Workspace is enabled.
         $workspaceAllowed=$recordsAllowed && ($request->user()->isOwner()||$request->user()->isVeterinarian()&&config('offline.workspace.collaborative_client'));
         return response()->json([
             'account_id' => $request->user()?->id,

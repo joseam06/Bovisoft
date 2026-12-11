@@ -49,6 +49,21 @@ class CollaborativeOperationsTest extends FincasTestCase
         return ['finca_id'=>$farm->id,'nombre'=>'Animal compartido','tipo'=>'vaca','sexo'=>'hembra','estado'=>'activo'];
     }
 
+    public function test_collaborative_client_gate_keeps_legacy_production_private_and_session_uncached(): void
+    {
+        config(['offline.workspace.enabled'=>true,'offline.production.enabled'=>true,'offline.workspace.collaborative_client'=>false]);
+        $this->login($this->vet);
+        $this->getJson('/offline/session')->assertOk()->assertJsonPath('workspace_enabled',false)->assertJsonPath('production_enabled',false);
+        config(['offline.workspace.collaborative_client'=>true]);
+        $response=$this->getJson('/offline/session')->assertOk()->assertJsonPath('workspace_enabled',true)->assertJsonPath('production_enabled',false)
+            ->assertJsonCount(2,'fincas')->assertJsonMissing(['id'=>$this->hidden->id,'nombre'=>$this->hidden->nombre]);
+        $this->assertStringContainsString('no-store',$response->headers->get('Cache-Control'));
+        app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,1);
+        $this->getJson('/offline/session')->assertOk()->assertJsonCount(1,'fincas')->assertJsonPath('fincas.0.id',$this->second->id);
+        $this->login($this->owner);
+        $this->getJson('/offline/session')->assertOk()->assertJsonPath('workspace_enabled',true)->assertJsonPath('production_enabled',true);
+    }
+
     public function test_direct_farms_map_and_animals_are_limited_to_each_membership(): void
     {
         $a=$this->animal($this->farm,'VISIBLE-A'); $b=$this->animal($this->second,'VISIBLE-B'); $secret=$this->animal($this->hidden,'ANIMAL-RESERVADO');

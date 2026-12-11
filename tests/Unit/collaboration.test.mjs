@@ -45,3 +45,10 @@ test('archived comparisons return only after every original operation is authori
  assert.equal(await recoverArchives(s,c),1);assert.equal(s.archive[0].draft.nombre,'Privado');assert.equal(Object.keys(s.quarantinedArchives).length,0);
  assert.equal(await recoverArchives(s,c),0);
 });
+
+test('record withdrawal retires mixed HTML and comparisons even with an unchanged farm manifest',async()=>{
+ const c=await codec(),s=state(),d=delta();s.access=structuredClone(d.access);s.queue=[];delete s.base.fincas[other];s.base.animales[animal].finca_uuid=farm;
+ s.archive=[{operations:[{...queue(),data:{finca_uuid:farm},before:{finca_uuid:farm}}],draft:{nombre:'Retirado'},decision:'remote'}];d.valid.animales=[];
+ assert.equal(await applyAccess(s,d,7,c),true);assert.deepEqual(s.pages,{});assert.equal(s.archive.length,0);assert.equal(await recoverArchives(s,c),0);
+ const restored=delta();await applyAccess(s,restored,7,c);assert.equal(await recoverArchives(s,c),1);assert.equal(s.archive[0].draft.nombre,'Retirado');
+});

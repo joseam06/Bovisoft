@@ -27,6 +27,9 @@ export function permittedOperation(op,access,valid,queue){
 }
 export async function applyAccess(working,delta,account,codec){
     const access=validateAccess(delta,account),changed=JSON.stringify(working.access)!==JSON.stringify(access);
+    // A move or recoverable deletion can withdraw a record without changing
+    // farm memberships. Mixed HTML and old comparisons need the same barrier.
+    const retired=changed||Object.keys(modules).some(name=>{const allowed=new Set(delta.valid[name]);return Object.keys(working.base[name]||{}).some(id=>!allowed.has(id));});
     const blocked=new Set(working.queue.filter(op=>op.status==='blocked'||!permittedOperation(op,access,delta.valid,working.queue)).map(op=>op.operation_uuid));
     for(let previous=-1;previous!==blocked.size;){previous=blocked.size;for(const op of working.queue)if(op.dependsOn.some(id=>blocked.has(id)))blocked.add(op.operation_uuid);}
     working.quarantine ||= {};working.quarantinedArchives ||= {};
@@ -37,7 +40,7 @@ export async function applyAccess(working,delta,account,codec){
     }
     // Cached HTML and archived comparisons can contain names from several farms.
     // Retire them before exposing the new allowlist, even with no journal events.
-    if(changed){
+    if(retired){
         if(working.archive?.length){const id=crypto.randomUUID();working.quarantinedArchives[id]=await codec.seal(id,working.archive);working.archive=[];}
         working.pages={};
     }
@@ -49,7 +52,7 @@ export async function applyAccess(working,delta,account,codec){
     if(working.references?.potreros)working.references.potreros=working.references.potreros.filter(p=>delta.valid.potreros.includes(p.record_uuid));
     working.production=[];working.productionBatches=[];delete working.productionReferences;
     working.access=structuredClone(access);working.accessValid=structuredClone(delta.valid);
-    return changed;
+    return retired;
 }
 export async function resumeAuthorized(working,codec){
     if(!working.access||!working.accessValid||working.accessReset)return 0;
