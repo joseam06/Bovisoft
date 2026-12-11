@@ -10,7 +10,7 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | 1 · Roles y membresías | Completa |
 | 2 · Registro y selección inicial | Completa |
 | 3 · Autorización transversal | Completa en servidor; integración offline de cliente corresponde a fase 9 |
-| 4 · Administración e invitaciones | Pendiente |
+| 4 · Administración e invitaciones | Implementada y validada localmente; correo real y concurrencia integrada pendientes de fase 10 |
 | 5 · Auditoría y reversión | Pendiente |
 | 6 · Papelera y restauración | Pendiente |
 | 7 · Fotografías de animales | Pendiente |
@@ -50,7 +50,7 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-La fase 3 de servidor incluye ahora snapshots compartidos y cursores vectoriales por propietario, además de los consumidores ya validados. Continuar con fase 4 (panel, invitaciones y notificaciones internas) y posteriormente fases 5–11. La integración y habilitación del cliente colaborativo sigue en fase 9; no presentar la rama como lista para desplegar.
+Las fases 3 de servidor y 4 están implementadas y verificadas localmente. Continuar con fase 5: auditoría transaccional y reversión segura, después fases 6–11. La integración y habilitación del cliente colaborativo sigue en fase 9; no presentar la rama como lista para desplegar.
 
 El contrato veterinario usa `contract: 2`, posiciones por propietario y manifiesto de fincas/revisión; el propietario conserva el cursor escalar anterior. Ante `reset_required`, el cliente deberá aplicar `valid` y bloquear pendientes revocados antes de descargar otra copia, sin descartarlos. Esa adaptación aún no está habilitada en `/offline/session`. El protocolo antiguo de Producción se conserva exclusivamente para propietarios; veterinarios utilizan Workspace, sin segunda cola. `FinancialService::submit` y `WorkspaceSync::apply` ya reutilizan recibos por actor y propietario canónico; no reconstruirlos. Las pruebas satisfactorias de componentes sin cambios no se repiten.
 
@@ -164,6 +164,22 @@ La serialización de animales elimina referencias actuales a genealogía y potre
 - Los 12 escenarios existentes de `WorkspaceSyncTest` pasaron. En `ProductionSyncTest`, 14 pasaron y uno esperaba el texto antiguo del conflicto; se actualizó únicamente la aserción al mensaje común vigente y se reejecutó ese escenario: 1/21 satisfactorio. El registro intacto y la reversión/borrado correcto siguen comprobados. Sin suites completas.
 - No se habilitó todavía el cliente veterinario: recuperación de pendientes, aplicación del manifiesto entre pestañas y recorrido sin conexión se validarán en fase 9. La fase 3 cerrada es la frontera de autorización del servidor, no una declaración de offline colaborativo completo.
 - Endurecimiento adicional: se revalida el manifiesto al terminar cada página y antes de devolver un reset; el cursor también fija los módulos negociados para solicitar una copia nueva cuando cambia el esquema. PostgreSQL: carrera de revocación a mitad de página y cambio de contrato, 1/5 satisfactorio.
+
+### Fase 4 · Panel, invitaciones y notificaciones internas
+
+Panel administrativo integrado en el menú exclusivo del propietario. Muestra fincas, colaboradores, invitaciones pendientes, conteo real de borrados y movimientos del diario, con filtro por finca y búsqueda solo entre colaboradores conocidos. La auditoría detallada y las acciones de papelera se incorporan en fases 5 y 6; los contadores actuales no equivalen a esas implementaciones.
+
+Invitaciones de una o varias fincas propias, destinatario por correo normalizado, hash SHA-256 de token aleatorio de 256 bits, vencimiento de siete días exclusivo del enlace de invitación (no del acceso offline), reenvío con rotación y espera mínima, cancelación y control de versión. La unicidad de invitación pendiente por propietario/destinatario y la de membresía evitan duplicados. Aceptación/rechazo autenticados, con correo verificado coincidente y rol veterinario; dentro de la transacción se relee y bloquea la identidad actual. No hay acceso previo a aceptación ni fusión/creación implícita de cuentas. El enlace recibido verifica token; la bandeja interna permite resolver mediante la identidad autenticada verificada, sin guardar el token sin hash.
+
+El correo reutiliza el diseño de `AccountMail`, se envía después del commit sin persistir el secreto en una cola y registra si el transporte aceptó o falló; no se afirma entrega al destinatario. Si falla puede reenviarse. Las invitaciones pendientes aparecen en la campana/Alertas y en la bandeja interna independientemente de Web Push. Se puede agregar otra finca a un colaborador conocido, suspender/revocar/reactivar una asignación sin cambiar las otras ni borrar registros. Las fotografías de colaboradores tienen endpoint privado autorizado por finca, reutilizando `ProfilePhotos` sin copiar archivos.
+
+Las rutas administrativas y los enlaces de invitación son online, `no-store`, `no-referrer` y excluidos expresamente del Service Worker. Sus retornos usan rutas explícitas; no dependen del Referer que se protege. No se guardan tokens ni administración en IndexedDB.
+
+- Migración incremental `2026_12_10_120000_create_farm_invitations.php`: UUID, claves foráneas restrictivas, índices, restricciones de estado y RLS/revocación de acceso público en PostgreSQL. MariaDB requirió `dateTime` explícito en fechas obligatorias para evitar defaults implícitos de TIMESTAMP; corregido antes de publicar. Solo se migraron bases de pruebas desechables y fixture SQLite, nunca la base habitual ni producción.
+- PostgreSQL: tres escenarios agrupados de panel/permisos/aceptación/revocación, enlaces rotados/vencidos/manipulados/reutilizados, destinatario incorrecto, correo sin verificar y cancelación con versión. Satisfactorios; el recorrido principal ampliado terminó con 27 aserciones, el de enlaces con 10 y el de rechazos con 10. Las primeras incidencias fueron del fixture (intentaba cambiar un rol ya confirmado y usaba una columna inexistente); se corrigió el fixture, sin relajar seguridad.
+- MariaDB 10.4.28: tres escenarios, 3/44 satisfactorios; filtro JSON y foto privada añadidos: recorrido principal 1/27; restricciones nuevas de migración verificadas con el escenario de enlaces 1/10.
+- Chromium: invitación y aceptación con formularios táctiles, suspensión solo de COL-UI-A manteniendo COL-UI-B y reactivación; acceso administrativo denegado al veterinario. Anchos 390/768/1440 sin desbordamiento ni errores JS; capturas 390/1440 revisadas. Se corrigieron esperas del ejecutor para confirmar la respuesta POST antes de consultar accesos, pues esperar la misma URL no garantiza el envío. No son dispositivos físicos.
+- Build satisfactorio y detector de interfaz sin hallazgos. Transporte de correo simulado en todas las verificaciones, sin mensajes reales ni activación de push. Prueba de carga/concurrencia real de aceptación y proveedor de correo externo permanecen en fase 10/despliegue autorizado.
 
 ## Publicación y límites
 

@@ -46,6 +46,17 @@ Route::middleware([
     'verified',
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
+    Route::middleware(App\Http\Middleware\CollaborationOnline::class)->group(function(){
+    Route::get('/administracion',[App\Http\Controllers\CollaborationController::class,'index'])->name('collaboration.index');
+    Route::post('/administracion/invitaciones',[App\Http\Controllers\CollaborationController::class,'send'])->middleware('throttle:6,1')->name('collaboration.invite');
+    Route::post('/administracion/invitaciones/{invitation}/reenviar',[App\Http\Controllers\CollaborationController::class,'resend'])->middleware('throttle:6,1')->name('collaboration.resend');
+    Route::delete('/administracion/invitaciones/{invitation}',[App\Http\Controllers\CollaborationController::class,'cancel'])->name('collaboration.cancel');
+    Route::post('/administracion/asignaciones',[App\Http\Controllers\CollaborationController::class,'membership'])->middleware('throttle:30,1')->name('collaboration.membership');
+    Route::get('/administracion/colaboradores/{user}/foto',[App\Http\Controllers\CollaborationController::class,'photo'])->name('collaboration.photo');
+    Route::get('/invitaciones',[App\Http\Controllers\CollaborationController::class,'inbox'])->name('invitations.index');
+    Route::get('/invitaciones/{invitation}/{token}',[App\Http\Controllers\CollaborationController::class,'link'])->middleware('throttle:30,1')->name('invitations.link');
+    Route::post('/invitaciones/{invitation}',[App\Http\Controllers\CollaborationController::class,'resolve'])->middleware('throttle:12,1')->name('invitations.resolve');
+    });
     Route::post('/dashboard/preferencias',[App\Http\Controllers\DashboardController::class,'preferences'])->name('dashboard.preferences');
     Route::middleware(\App\Http\Middleware\PushAccountBoundary::class)->group(function(){
     Route::get('/perfil/notificaciones/estado',[App\Http\Controllers\PushSettingsController::class,'status'])->name('push.status');

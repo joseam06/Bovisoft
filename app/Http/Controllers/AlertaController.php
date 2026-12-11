@@ -27,6 +27,13 @@ class AlertaController extends Controller
                 'fecha_ultima_rotacion' => $p->getRawOriginal('fecha_ultima_rotacion'), 'finca_nombre' => $p->finca->nombre])->all();
         $alerts = collect(\App\Services\AlertRules::generate($records, Carbon::today()->format('Y-m-d'), $paddocks));
         $alerts=$alerts->merge(app(\App\Services\PlanningAlerts::class)->forUser($actor));
+        if($actor->isVeterinarian()&&$actor->hasVerifiedEmail()){
+            $invites=app(\App\Services\FarmInvitations::class)->inbox($actor)->latest()->get(['id','expires_at']);
+            foreach($invites as $invite)$alerts->push(['id'=>'invitacion-'.$invite->id,'tipo'=>'invitacion','nivel'=>'info',
+                'titulo'=>'Invitación para colaborar en fincas','descripcion'=>'Revisa la invitación y decide si deseas aceptar el acceso.',
+                'animal'=>null,'finca'=>'Invitación pendiente','fecha'=>$invite->expires_at->format('d/m/Y'),'salud_id'=>null,
+                'url'=>route('invitations.index'),'categoria'=>null,'icono'=>'fa-envelope','color'=>'red']);
+        }
         $rank=['critico'=>0,'urgente'=>1,'advertencia'=>2,'info'=>3];$alerts=$alerts->sort(fn($a,$b)=>($rank[$a['nivel']]<=>$rank[$b['nivel']])?:strcmp($a['id'],$b['id']))->values();
 
         return $limite ? $alerts->take($limite) : $alerts;

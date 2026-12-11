@@ -174,6 +174,11 @@
 
         <!-- Navigation Menu -->
         <nav class="mt-6 px-3 space-y-2">
+            @if(auth()->user()?->isOwner())
+            <a href="{{ route('collaboration.index') }}" class="sidebar-link flex items-center px-4 py-3 text-white/70 rounded-xl hover:bg-red-700/30 hover:text-white transition-all duration-200"><i class="fa-solid fa-user-shield w-5" aria-hidden="true"></i><span class="ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap">Panel administrativo</span></a>
+            @elseif(auth()->user()?->isVeterinarian())
+            <a href="{{ route('invitations.index') }}" class="sidebar-link flex items-center px-4 py-3 text-white/70 rounded-xl hover:bg-red-700/30 hover:text-white transition-all duration-200"><i class="fa-solid fa-envelope w-5" aria-hidden="true"></i><span class="ml-3 opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap">Invitaciones</span></a>
+            @endif
             <a href="{{ route('dashboard') }}" class="sidebar-link flex items-center px-4 py-3 text-white rounded-xl hover:bg-red-700/30 transition-all duration-200 {{ request()->routeIs('dashboard') ? 'bg-red-700/30 active' : '' }}">
                 <i class="fa-solid fa-gauge-high text-xl w-6 flex-shrink-0"></i>
                 <span class="ml-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap font-medium">Inicio</span>
