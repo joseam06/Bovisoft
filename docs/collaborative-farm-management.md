@@ -201,4 +201,8 @@ Reversión con previsualización y confirmación explícita, solo propietario, b
 
 ## Publicación y límites
 
+### Reanudación desde 9b4eeeb · Carrera del ejecutor
+
+Se reprodujo determinísticamente un intervalo real con formulario nativo guardando y cola IndexedDB todavía vacía, introduciendo un segundo de latencia únicamente en el cifrado de la prueba. `automatic.wait_synced` trataba esa cola vacía como confirmación y además la consultaba dos veces alrededor de su condición: podía navegar antes del commit o fallar al aparecer la operación entre ambas lecturas. Se corrigió el helper para exigir también el fin del envío interactivo y usar una lectura de cola por iteración. No se aumentó su plazo, no se desactivaron pruebas y no se cambió el protocolo ni sus reintentos. Chromium: cola inicial 0, botón guardando verdadero, confirmación real y contenido confirmado en auditoría; 5.578 ms incluyendo navegación al historial. `confirmation-race` reproduce la carrera. Esta evidencia corrige la interpretación anterior de un timeout; no demuestra ausencia de cualquier otra latencia de red.
+
 Commits incrementales únicamente en esta rama. Sin merge, despliegue, acceso a producción, correos reales, activación push ni modificación de los worktrees anteriores. No declarar completadas fases que no tienen implementación y evidencia.

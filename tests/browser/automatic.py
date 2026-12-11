@@ -56,8 +56,16 @@ def state(page):
 
 def wait_synced(page):
     deadline=time.monotonic()+120
-    while state(page)['queue'] and time.monotonic()<deadline:page.wait_for_timeout(100)
-    assert not state(page)['queue'],'No se confirmó la cola pendiente'
+    # A native submit disables its button synchronously, before encryption/IDB
+    # can append the operation. An empty queue during that interval is not an
+    # acknowledgement. Read one durable state per iteration, not two racing
+    # snapshots on either side of the loop condition.
+    while True:
+        snapshot=state(page)
+        saving=page.locator('button:disabled').evaluate_all("nodes=>nodes.some(n=>/^Guardando/.test(n.textContent.trim()))")
+        if not snapshot['queue'] and not saving:break
+        assert time.monotonic()<deadline,'No se confirmó el envío: formulario o cola aún pendientes'
+        page.wait_for_timeout(100)
     expect(page.locator('#offline-indicator')).to_be_hidden(timeout=30000)
 
 

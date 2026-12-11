@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('roles','operations','production','health','finance','planning','insights','administration','audit')][string]$Scenario='planning',
+    [ValidateSet('roles','operations','production','health','finance','planning','insights','administration','audit','confirmation-race')][string]$Scenario='planning',
     [ValidateRange(1024,65535)][int]$Port=8112,
     [string]$RuntimeRoot=(Join-Path $env:LOCALAPPDATA 'BoviSoftTestTools/browser')
 )
@@ -22,7 +22,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Fictitious fixture preparation failed.' }
 $token=[Guid]::NewGuid().ToString('N')
 $stdout=Join-Path $env:TEMP ('bovisoft-collaboration-'+$token+'.out')
 $stderr=Join-Path $env:TEMP ('bovisoft-collaboration-'+$token+'.err')
-$script=@{roles='account_roles';operations='collaborative_operations';production='collaborative_production';health='collaborative_health';finance='collaborative_finance';planning='collaborative_planning';insights='collaborative_insights';administration='collaborative_administration';audit='collaborative_audit'}[$Scenario]
+$script=@{roles='account_roles';operations='collaborative_operations';production='collaborative_production';health='collaborative_health';finance='collaborative_finance';planning='collaborative_planning';insights='collaborative_insights';administration='collaborative_administration';audit='collaborative_audit';'confirmation-race'='sync_confirmation_race'}[$Scenario]
 $server=$null
 try {
     # Direct process ownership, no intermediary cmd.exe or undrained PIPE.
