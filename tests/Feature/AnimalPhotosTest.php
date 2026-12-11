@@ -22,6 +22,18 @@ class AnimalPhotosTest extends FincasTestCase {
     }
     private function keys():array {return ['photo_uuid'=>(string)Str::uuid(),'operation_uuid'=>(string)Str::uuid()];}
     private function login(User $actor):void {Auth::forgetGuards();session()->forget(['password_hash_web','password_hash_sanctum','account_version','account_version_user']);$this->actingAs($actor);}
+    public function test_reencoding_change_cannot_publish_different_bytes_under_an_old_reservation():void {
+        $photos=app(AnimalPhotos::class);$keys=$this->keys();$bytes=$this->image();
+        $store=app(\App\Services\PrivateImageStorage::class);$broken=\Mockery::mock(\App\Services\PrivateImageStorage::class)->makePartial();
+        $broken->shouldReceive('putVerified')->once()->andThrow(new \RuntimeException('Interrupción ficticia'));app()->instance(\App\Services\PrivateImageStorage::class,$broken);
+        try{$photos->upload($this->owner,$this->animal->client_uuid,$keys,$bytes);$this->fail('Debe conservar la reserva incompleta.');}catch(\RuntimeException $e){$this->assertSame('Interrupción ficticia',$e->getMessage());}
+        app()->instance(\App\Services\PrivateImageStorage::class,$store);
+        $encoder=app(\App\Services\AnimalImageVariants::class);$other=$encoder->make($this->image(180));$changed=\Mockery::mock(\App\Services\AnimalImageVariants::class);$changed->shouldReceive('make')->once()->with($bytes)->andReturn($other);app()->instance(\App\Services\AnimalImageVariants::class,$changed);
+        try{$photos->upload($this->owner,$this->animal->client_uuid,$keys,$bytes);$this->fail('No debe confirmar otra codificación.');}catch(\Symfony\Component\HttpKernel\Exception\HttpException $e){$this->assertSame(409,$e->getStatusCode());}
+        $this->assertSame('uploading',AnimalPhoto::sole()->state);$this->assertCount(0,Storage::disk('local')->allFiles('animal_photos'));$this->assertNull($this->animal->fresh()->photo_uuid);
+        app()->instance(\App\Services\AnimalImageVariants::class,$encoder);$photos->upload($this->owner,$this->animal->client_uuid,$keys,$bytes);
+        $this->assertSame('ready',AnimalPhoto::sole()->state);$this->assertCount(2,Storage::disk('local')->allFiles('animal_photos'));
+    }
     public function test_versions_survive_unlink_soft_delete_restore_and_purge_cleanup():void {
         $photos=app(AnimalPhotos::class);$r=app(WorkspaceRecords::class);$keys=$this->keys();$bytes=$this->image();
         $meta=$photos->upload($this->vet,$this->animal->client_uuid,$keys,$bytes);

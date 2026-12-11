@@ -28,6 +28,9 @@ class AnimalPhotos {
                 'main_size'=>$variants['main']['size'],'thumb_size'=>$variants['thumb']['size']])->save();return $photo;
         });
         if($photo->state!=='ready'){
+            // A retry may reach a different release/GD build. Never publish
+            // bytes that differ from the immutable reservation's fingerprints.
+            foreach(['main','thumb'] as $kind)abort_unless(hash_equals($photo->{$kind.'_sha256'},$variants[$kind]['sha256']),409,'La fotografía pendiente fue preparada con otra versión del procesador. Conserva el original y revisa la carga antes de sustituirla.');
             foreach(['main','thumb'] as $kind)$store->putVerified($photo->driver,$photo->{$kind.'_key'},$variants[$kind]['bytes']);
         }
         return app(WorkspaceJournal::class)->transaction($animal->user_id,function()use($actor,$animalUuid,$photo){
