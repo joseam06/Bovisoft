@@ -185,6 +185,7 @@ class WorkspaceSync
             $pages = $metadata && $metadata['chunk_transport'] ? $metadata['parts'] : max(1, (int) ceil(count($data['records']) / 100));
             abort_if($page < 1 || $page > $pages, 404);
             $complete = $page === $pages;
+            if($user->isVeterinarian())abort_unless($data['collaboration']['access']===$this->accessManifest($user),409,'Las asignaciones cambiaron durante la descarga.');
             $cursor=$complete?($user->isVeterinarian()?$this->collaborativeCursor($user,$data['collaboration']['positions'],$data['collaboration']['access']):$this->cursor($user,(int)$snapshot->sequence)):null;
             if($metadata && $metadata['chunk_transport'])return ['account_id'=>$user->id,'snapshot_uuid'=>$id,'format'=>'catalog-chunks-v1',
                 'total_records'=>count($data['records']),'total_bytes'=>$metadata['bytes'],'sha256'=>$metadata['sha256'],'part'=>$page,'parts'=>$pages,
@@ -314,7 +315,7 @@ class WorkspaceSync
 
     private function collaborativeCursor(User $actor,array $positions,array $access): string
     {
-        return Crypt::encryptString(json_encode(['kind'=>'workspace','owner'=>$actor->id,'contract'=>2,'positions'=>$positions,'access'=>$access],JSON_THROW_ON_ERROR));
+        return Crypt::encryptString(json_encode(['kind'=>'workspace','owner'=>$actor->id,'contract'=>2,'positions'=>$positions,'access'=>$access,'modules'=>array_keys($this->downloadModules())],JSON_THROW_ON_ERROR));
     }
 
     private function collaborativeChanges(User $actor,array $position): array
@@ -327,9 +328,10 @@ class WorkspaceSync
                 $valid[$module]=array_keys($members[$module]);
             }
             $base=['account_id'=>$actor->id,'access'=>$access,'valid'=>$valid];
+            abort_unless($access===$this->accessManifest($actor),409,'Las asignaciones cambiaron durante la consulta.');
             // A changed grant also needs existing rows, not only new journal
             // events. Send the authoritative allowlist before requesting reset.
-            if(($position['contract']??null)!==2||($position['access']??null)!==$access||array_keys($position['positions']??[])!==array_keys($heads))
+            if(($position['contract']??null)!==2||($position['access']??null)!==$access||($position['modules']??[])!==array_keys($modules)||array_keys($position['positions']??[])!==array_keys($heads))
                 return $base+['changes'=>[],'reset_required'=>true,'has_more'=>false,'cursor'=>null];
             $positions=$position['positions'];$scan=collect();$budget=200;
             foreach($heads as $owner=>$sequence){

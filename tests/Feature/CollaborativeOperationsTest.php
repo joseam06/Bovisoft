@@ -423,6 +423,23 @@ class CollaborativeOperationsTest extends FincasTestCase
         $this->getJson('/api/offline/v1/workspace/snapshots/'.$snapshot['first_snapshot_uuid'].'?page=1')->assertStatus(409);
     }
 
+    public function test_shared_download_rechecks_a_mid_page_revocation_and_a_new_module_contract(): void
+    {
+        $this->login($this->vet);$snapshot=$this->sharedSnapshot();
+        $this->withHeader('X-Bovi-Workspace-Schema','6');
+        $this->getJson('/api/offline/v1/workspace/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()->assertJsonPath('reset_required',true);
+        $changed=false;
+        DB::listen(function($q)use(&$changed){
+            if(!$changed&&str_contains(strtolower($q->sql),'select count(*) as aggregate')&&str_contains($q->sql,'fincas')){
+                $changed=true;
+                $member=\App\Models\FarmMembership::where('user_id',$this->vet->id)->where('finca_id',$this->farm->id)->sole();
+                app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$member->version);
+            }
+        });
+        $this->getJson('/api/offline/v1/workspace/snapshots/'.$snapshot['first_snapshot_uuid'].'?page=1')->assertStatus(409);
+        $this->assertTrue($changed);
+    }
+
     public function test_six_reports_authorize_filters_and_project_all_historical_sections(): void
     {
         $records=app(WorkspaceRecords::class);$cow=$this->animal($this->farm,'REPORTE-VISIBLE');$secret=$this->animal($this->hidden,'REPORTE-PRIVADO');

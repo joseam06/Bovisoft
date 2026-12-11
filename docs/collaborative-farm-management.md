@@ -163,6 +163,7 @@ La serialización de animales elimina referencias actuales a genealogía y potre
 - MariaDB 10.4.28: mismos tres escenarios, 3/36 satisfactorios.
 - Los 12 escenarios existentes de `WorkspaceSyncTest` pasaron. En `ProductionSyncTest`, 14 pasaron y uno esperaba el texto antiguo del conflicto; se actualizó únicamente la aserción al mensaje común vigente y se reejecutó ese escenario: 1/21 satisfactorio. El registro intacto y la reversión/borrado correcto siguen comprobados. Sin suites completas.
 - No se habilitó todavía el cliente veterinario: recuperación de pendientes, aplicación del manifiesto entre pestañas y recorrido sin conexión se validarán en fase 9. La fase 3 cerrada es la frontera de autorización del servidor, no una declaración de offline colaborativo completo.
+- Endurecimiento adicional: se revalida el manifiesto al terminar cada página y antes de devolver un reset; el cursor también fija los módulos negociados para solicitar una copia nueva cuando cambia el esquema. PostgreSQL: carrera de revocación a mitad de página y cambio de contrato, 1/5 satisfactorio.
 
 ## Publicación y límites
 
