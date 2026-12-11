@@ -47,6 +47,10 @@ Route::middleware([
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
     Route::middleware(App\Http\Middleware\CollaborationOnline::class)->group(function(){
+    Route::get('/administracion/auditoria',[App\Http\Controllers\FarmAuditController::class,'index'])->name('audit.index');
+    Route::get('/administracion/auditoria/{event}',[App\Http\Controllers\FarmAuditController::class,'show'])->whereNumber('event')->name('audit.show');
+    Route::get('/administracion/auditoria/{event}/revertir',[App\Http\Controllers\FarmAuditController::class,'preview'])->whereNumber('event')->name('audit.preview');
+    Route::post('/administracion/auditoria/{event}/revertir',[App\Http\Controllers\FarmAuditController::class,'revert'])->whereNumber('event')->middleware('throttle:12,1')->name('audit.revert');
     Route::get('/administracion',[App\Http\Controllers\CollaborationController::class,'index'])->name('collaboration.index');
     Route::post('/administracion/invitaciones',[App\Http\Controllers\CollaborationController::class,'send'])->middleware('throttle:6,1')->name('collaboration.invite');
     Route::post('/administracion/invitaciones/{invitation}/reenviar',[App\Http\Controllers\CollaborationController::class,'resend'])->middleware('throttle:6,1')->name('collaboration.resend');

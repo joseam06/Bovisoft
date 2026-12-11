@@ -136,11 +136,13 @@ class FarmAccess
             }
             $membership = FarmMembership::where('finca_id', $farmId)->where('user_id', $vet->id)->lockForUpdate()->first();
             if ($membership && $membership->status === 'active' && ! $membership->revoked_at) return $membership;
+            $before=$membership?['status'=>$membership->status,'veterinario_id'=>$vet->id]:null;
             $membership ??= new FarmMembership;
             $membership->forceFill(['finca_id' => $farmId, 'user_id' => $vet->id, 'granted_by' => $owner->id,
                 'status' => 'active', 'accepted_at' => now(), 'revoked_at' => null,
                 'version' => $membership->exists ? $membership->version + 1 : 1])->save();
             User::whereKey($vet->id)->increment('farm_access_revision');
+            app(AuditTrail::class)->administrative($owner,app(AuditContext::class)->current['actor']??$owner,$farmId,'accesos','assign','membership:'.$membership->id,$membership->version,$before,['status'=>'active','veterinario_id'=>$vet->id]);
             return $membership;
         });
     }
@@ -152,8 +154,10 @@ class FarmAccess
             $vet = User::whereKey($veterinarianId)->lockForUpdate()->firstOrFail();
             $membership = FarmMembership::where('finca_id', $farmId)->where('user_id', $vet->id)->lockForUpdate()->firstOrFail();
             abort_if((int) $membership->version !== $version, 409, 'La asignación cambió. Revisa el acceso actual.');
+            $before=['status'=>$membership->status,'veterinario_id'=>$vet->id];
             $membership->forceFill(['status' => $suspend ? 'suspended' : 'revoked', 'revoked_at' => now(), 'version' => $version + 1])->save();
             User::whereKey($vet->id)->increment('farm_access_revision');
+            app(AuditTrail::class)->administrative($owner,$owner,$farmId,'accesos',$suspend?'suspend':'revoke','membership:'.$membership->id,$membership->version,$before,['status'=>$membership->status,'veterinario_id'=>$vet->id]);
             return $membership;
         });
     }

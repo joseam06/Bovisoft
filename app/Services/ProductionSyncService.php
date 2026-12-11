@@ -22,6 +22,12 @@ class ProductionSyncService
 
     public function applyOperation(User $user, string $device, array $input): array
     {
+        $operation=isset($input['operation_uuid'])&&Str::isUuid($input['operation_uuid'])?strtolower($input['operation_uuid']):null;
+        return app(AuditContext::class)->run($user,fn()=>$this->applyLegacyOperation($user,$device,$input),$operation,'sincronizacion');
+    }
+
+    private function applyLegacyOperation(User $user, string $device, array $input): array
+    {
         try {
             $operation = Validator::make($input, [
                 'operation_uuid' => 'required|uuid', 'record_uuid' => 'required|uuid',

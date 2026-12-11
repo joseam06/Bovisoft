@@ -67,6 +67,11 @@ class WorkspaceRecords
 
     public function write(User $user, string $module, string $type, array $input, ?Model $record = null, ?string $uuid = null): Model
     {
+        return app(AuditContext::class)->run($user,fn()=>$this->writeAuthorized($user,$module,$type,$input,$record,$uuid));
+    }
+
+    private function writeAuthorized(User $user, string $module, string $type, array $input, ?Model $record = null, ?string $uuid = null): Model
+    {
         abort_if($module === 'fincas' && ! $user->isOwner(), 404);
         if ($user->isOwner() || $module === 'perfil') return $this->writeOwned($user, $module, $type, $input, $record, $uuid);
         return DB::transaction(function () use ($user, $module, $type, $input, $record, $uuid) {

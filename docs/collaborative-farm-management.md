@@ -11,7 +11,7 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | 2 · Registro y selección inicial | Completa |
 | 3 · Autorización transversal | Completa en servidor; integración offline de cliente corresponde a fase 9 |
 | 4 · Administración e invitaciones | Implementada y validada localmente; correo real y concurrencia integrada pendientes de fase 10 |
-| 5 · Auditoría y reversión | Pendiente |
+| 5 · Auditoría y reversión | Núcleo operativo/administrativo y reversión validados; integración de eventos futuros y metadatos locales pendiente |
 | 6 · Papelera y restauración | Pendiente |
 | 7 · Fotografías de animales | Pendiente |
 | 8 · Mi perfil | Pendiente |
@@ -50,7 +50,9 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Las fases 3 de servidor y 4 están implementadas y verificadas localmente. Continuar con fase 5: auditoría transaccional y reversión segura, después fases 6–11. La integración y habilitación del cliente colaborativo sigue en fase 9; no presentar la rama como lista para desplegar.
+Las fases 3 de servidor y 4 están implementadas y verificadas localmente. La fase 5 ya tiene captura transaccional, interfaz y reversión comprobadas. Continuar con fase 6: papelera del propietario, restauración y purga seguras, integrando sus eventos en `AuditTrail`; después fases 7–11. No reconstruir la auditoría ni el panel. La integración y habilitación del cliente colaborativo sigue en fase 9; no presentar la rama como lista para desplegar.
+
+Antes de declarar fase 5 completa, integrar eventos de fotografías/perfil al desarrollar fases 7–8 y origen/hora local declarados al adaptar el protocolo del cliente en fase 9. Hoy se distingue escritura online, sistema y protocolo de sincronización; este último puede ser un envío inmediato online o un pendiente. No inferir falsamente que todo envío de ese endpoint fue creado offline. La interfaz lo explica y muestra sin momento local declarado. Los recibos ya emitidos y los wires congelados deben conservar su hash; cualquier metadato nuevo debe ser opcional/versionado y fijarse únicamente al crear operaciones nuevas.
 
 El contrato veterinario usa `contract: 2`, posiciones por propietario y manifiesto de fincas/revisión; el propietario conserva el cursor escalar anterior. Ante `reset_required`, el cliente deberá aplicar `valid` y bloquear pendientes revocados antes de descargar otra copia, sin descartarlos. Esa adaptación aún no está habilitada en `/offline/session`. El protocolo antiguo de Producción se conserva exclusivamente para propietarios; veterinarios utilizan Workspace, sin segunda cola. `FinancialService::submit` y `WorkspaceSync::apply` ya reutilizan recibos por actor y propietario canónico; no reconstruirlos. Las pruebas satisfactorias de componentes sin cambios no se repiten.
 
@@ -180,6 +182,22 @@ Las rutas administrativas y los enlaces de invitación son online, `no-store`, `
 - MariaDB 10.4.28: tres escenarios, 3/44 satisfactorios; filtro JSON y foto privada añadidos: recorrido principal 1/27; restricciones nuevas de migración verificadas con el escenario de enlaces 1/10.
 - Chromium: invitación y aceptación con formularios táctiles, suspensión solo de COL-UI-A manteniendo COL-UI-B y reactivación; acceso administrativo denegado al veterinario. Anchos 390/768/1440 sin desbordamiento ni errores JS; capturas 390/1440 revisadas. Se corrigieron esperas del ejecutor para confirmar la respuesta POST antes de consultar accesos, pues esperar la misma URL no garantiza el envío. No son dispositivos físicos.
 - Build satisfactorio y detector de interfaz sin hallazgos. Transporte de correo simulado en todas las verificaciones, sin mensajes reales ni activación de push. Prueba de carga/concurrencia real de aceptación y proveedor de correo externo permanecen en fase 10/despliegue autorizado.
+
+### Fase 5 · Núcleo de auditoría y reversión (cobertura explícita)
+
+Tabla append-only desde las interfaces ordinarias, UUID, propietario/finca, actor y nombre/rol resueltos en servidor, versión, operación, fuente, fecha de confirmación, diferencias y valores permitidos. Whitelist explícita de campos ganaderos; no copia contraseñas, tokens, sesiones, fotografías ni documentos de compradores. El contexto es scoped y se restaura con `finally`; no suplanta la sesión por el propietario canónico.
+
+`SyncsWorkspace` captura creaciones/ediciones/borrados y efectos de otros módulos dentro de su transacción. Producción conserva su diario especializado y añade la misma auditoría en `ProduccionService`, incluido el protocolo antiguo. Workspace y el protocolo antiguo conservan el UUID real de operación; devolver un recibo no crea otro evento. Asignaciones, suspensiones, revocaciones e invitaciones (alta/reenvío/aceptación/rechazo/cancelación) también se registran. Aceptar varias fincas conserva al veterinario como actor y agrupa la aceptación/asignaciones bajo su operación.
+
+Historial exclusivo del propietario con paginación, filtros por finca/responsable/módulo/operación/fechas/código o UUID, detalle legible anterior/posterior y navegación al panel. Incluye invitaciones de varias fincas en el filtro de finca. No permite editar/eliminar trazas desde rutas o modelos ordinarios; no inventa autores ni reconstruye el pasado.
+
+Reversión con previsualización y confirmación explícita, solo propietario, bajo bloqueo y versión exacta. Reutiliza `WorkspaceRecords` y servicios de dominio; modifica el registro original mediante una nueva versión y traza vinculada, sin tocar el evento anterior. Cambios posteriores se rechazan con 409. Operaciones financieras sin edición, creaciones, borrados e indicadores derivados exigen su flujo específico; no se revierten con SQL ni se fuerzan relaciones. Las restricciones sanitarias, productivas, ventas, genealogía y ocupación conservan la última decisión de los servicios.
+
+- Migración incremental `2026_12_10_130000_create_farm_audit_events.php`, validada únicamente en bases desechables PostgreSQL/MariaDB y fixture SQLite; RLS y revocación pública en PostgreSQL. El despliegue futuro exige migraciones antes de servir escrituras nuevas; no se aplicó nada en producción.
+- PostgreSQL y MariaDB: cuatro escenarios nuevos repartidos en ejecuciones focalizadas, 41 aserciones por motor. Comprueban actor veterinario frente al propietario canónico, reenvío único, rollback, conservación de evento original, versión posterior/reintento de reversión, aislamiento, campos privados excluidos, readonly, captura/versiones de Producción y recibo antiguo, filtros JSON y actor de aceptación.
+- Regresiones afectadas: invitaciones tras añadir auditoría satisfactorias. Venta/reversión idempotente compartida y formulario histórico de Producción: 2 pruebas / 45 aserciones satisfactorias en PostgreSQL.
+- Chromium 390/768/1440: corrección real de finca desde formulario táctil, comparación, previsualización, checkbox y reversión nativa; nueva traza de reversión visible, sin errores JS/desbordamiento. Captura móvil revisada; comparación con desplazamiento controlado y región accesible. `tests/run-collaborative-browser.ps1 -Scenario audit`. Un primer intento no confirmó la cola dentro del timeout del helper; la ejecución observando estados de error/conflicto pasó. No se declaró resuelta esa variabilidad de tiempo: revisar junto con rendimiento/ejecutor en fase 10, conservando pendientes, sin repetir decenas de pruebas ahora.
+- Build y detector de interfaz satisfactorios. Aún faltan eventos de restauración/purga, fotos/perfil y contexto declarado offline al incorporar esas fases. No se declara auditoría integral de funciones todavía inexistentes ni se habilita el cliente veterinario anticipadamente.
 
 ## Publicación y límites
 

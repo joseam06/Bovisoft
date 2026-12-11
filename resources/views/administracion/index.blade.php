@@ -3,7 +3,7 @@
 @section('content')
 <section class="space-y-6">
     @if(session('success'))<p role="status" class="calendar-form-panel text-green-800">{{ session('success') }}</p>@endif
-    <div class="calendar-heading"><div><h1>Panel administrativo</h1><p>Gestiona los accesos a tus fincas. Estas acciones requieren Internet.</p></div></div>
+    <div class="calendar-heading"><div><h1>Panel administrativo</h1><p>Gestiona los accesos a tus fincas. Estas acciones requieren Internet.</p></div><a href="{{ route('audit.index') }}" class="calendar-primary">Historial de actividad</a></div>
     <form method="GET" class="calendar-filters" action="{{ route('collaboration.index') }}">
         <label>Finca<select name="finca_id"><option value="">Todas mis fincas</option>@foreach($farms as $farm)<option value="{{ $farm->id }}" @selected(request('finca_id')==$farm->id)>{{ $farm->nombre }}</option>@endforeach</select></label>
         <label>Colaborador conocido<input type="search" name="q" value="{{ request('q') }}" placeholder="Buscar por nombre" maxlength="100"></label>

@@ -75,6 +75,7 @@ class ProduccionService
             }
             $record->save();
             $this->journal->record($record);
+            app(AuditTrail::class)->record($record,'create',null);
 
             return $record;
         });
@@ -84,6 +85,7 @@ class ProduccionService
     {
         return $this->journal->transaction($user->id, function () use ($user, $id, $input) {
             $registro = Produccion::autorizadasPara($user->id)->lockForUpdate()->findOrFail($id);
+            $auditBefore=app(AuditTrail::class)->values($registro);
             // Recheck the original references while locked; inactivity or a move
             // does not invalidate the original attribution of a historical record.
             $animal = Animal::where('user_id', $user->id)->lockForUpdate()->findOrFail($registro->animal_id);
@@ -115,6 +117,7 @@ class ProduccionService
             $registro->version++;
             $registro->update($data);
             $this->journal->record($registro);
+            app(AuditTrail::class)->record($registro,'update',$auditBefore);
 
             return $registro;
         });
@@ -124,6 +127,7 @@ class ProduccionService
     {
         $this->journal->transaction($user->id, function () use ($user, $id, $input) {
             $record = Produccion::autorizadasPara($user->id)->lockForUpdate()->findOrFail($id);
+            $auditBefore=app(AuditTrail::class)->values($record);
             $data = Validator::make($input, ['base_version' => 'required|integer|min:1'])->validate();
             if ((int) $data['base_version'] !== $record->version) {
                 throw new ProduccionVersionConflict($record);
@@ -132,6 +136,7 @@ class ProduccionService
             $record->save();
             $record->delete();
             $this->journal->record($record, 'remove');
+            app(AuditTrail::class)->record($record,'delete',$auditBefore);
         });
     }
 

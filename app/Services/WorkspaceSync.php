@@ -32,6 +32,12 @@ class WorkspaceSync
 
     public function apply(User $user, string $device, array $input): array
     {
+        $operation=isset($input['operation_uuid'])&&Str::isUuid($input['operation_uuid'])?strtolower($input['operation_uuid']):null;
+        return app(AuditContext::class)->run($user,fn()=>$this->applyOperation($user,$device,$input),$operation,request()->is('api/offline/*')?'sincronizacion':'online');
+    }
+
+    private function applyOperation(User $user, string $device, array $input): array
+    {
         $op = Validator::make($input, [
             'operation_uuid' => 'required|uuid', 'record_uuid' => 'required|uuid',
             'module' => 'required|in:'.implode(',', array_keys(self::MODULES)), 'type' => 'required|in:create,update,delete',

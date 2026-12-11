@@ -26,11 +26,13 @@ class FarmInvitations {
             $invite=$id?$q->whereKey($id)->firstOrFail():$q->where('active_identity',$email)->first();
             if($id)abort_unless($invite->status==='pending'&&$invite->email_identity===$email&&(int)($data['version']??0)===$invite->version,409,'La invitación cambió. Revisa su estado.');
             if($invite&&$invite->sent_at->greaterThan(now()->subMinute()))throw ValidationException::withMessages(['email'=>'Espera un minuto antes de reenviar la invitación.']);
+            $before=$invite?['status'=>$invite->status,'farm_ids'=>$invite->farm_ids]:null;
             $token=bin2hex(random_bytes(32));$version=$invite?$invite->version+1:1;
             $invite??=new FarmInvitation;
             $invite->forceFill(['id'=>$invite->id??(string)Str::uuid(),'owner_id'=>$owner->id,'email_identity'=>$email,
                 'active_identity'=>$email,'farm_ids'=>$ids,'status'=>'pending','token_hash'=>hash('sha256',$token),
                 'version'=>$version,'expires_at'=>now()->addDays(7),'sent_at'=>now(),'resolved_at'=>null,'accepted_by'=>null,'mail_status'=>'pending'])->save();
+            app(AuditTrail::class)->administrative($owner,$owner,null,'invitaciones',$before?'resend':'invite',$invite->id,$version,$before,['status'=>'pending','farm_ids'=>$ids]);
             $url=route('invitations.link',['invitation'=>$invite->id,'token'=>$token]);
             DB::afterCommit(function()use($email,$url,$invite,$version){
                 $state='sent';
@@ -45,6 +47,9 @@ class FarmInvitations {
         return FarmInvitation::where('email_identity',$actor->email_identity)->where('status','pending')->where('expires_at','>',now());
     }
     public function resolve(User $actor,string $id,bool $accept): FarmInvitation {
+        return app(AuditContext::class)->run($actor,fn()=>$this->resolveConfirmed($actor,$id,$accept));
+    }
+    private function resolveConfirmed(User $actor,string $id,bool $accept): FarmInvitation {
         abort_unless($actor->isVeterinarian()&&$actor->hasVerifiedEmail(),403,'Necesitas una cuenta de veterinario con este correo verificado.');
         return DB::transaction(function()use($actor,$id,$accept){
             $actor=User::whereKey($actor->id)->lockForUpdate()->firstOrFail();
@@ -53,10 +58,11 @@ class FarmInvitations {
             if($accept){
                 $owner=User::whereKey($invite->owner_id)->firstOrFail();$this->owner($owner);
                 $ids=$this->farms($owner,$invite->farm_ids);
-                foreach($ids as $farm)app(FarmAccess::class)->grant($owner,$actor,$farm);
+                app(AuditContext::class)->run($actor,function()use($ids,$owner,$actor){foreach($ids as $farm)app(FarmAccess::class)->grant($owner,$actor,$farm);});
             }
             $invite->forceFill(['status'=>$accept?'accepted':'declined','active_identity'=>null,'resolved_at'=>now(),
                 'accepted_by'=>$accept?$actor->id:null,'version'=>$invite->version+1])->save();
+            app(AuditTrail::class)->administrative(User::findOrFail($invite->owner_id),$actor,null,'invitaciones',$accept?'accept':'decline',$invite->id,$invite->version,['status'=>'pending'],['status'=>$invite->status,'farm_ids'=>$invite->farm_ids]);
             return $invite;
         },5);
     }
@@ -66,6 +72,7 @@ class FarmInvitations {
             $invite=FarmInvitation::where('owner_id',$owner->id)->whereKey($id)->lockForUpdate()->firstOrFail();
             abort_unless($invite->status==='pending'&&$invite->version===$version,409,'La invitación cambió.');
             $invite->forceFill(['status'=>'cancelled','active_identity'=>null,'resolved_at'=>now(),'version'=>$version+1])->save();
+            app(AuditTrail::class)->administrative($owner,$owner,null,'invitaciones','cancel',$invite->id,$invite->version,['status'=>'pending'],['status'=>'cancelled','farm_ids'=>$invite->farm_ids]);
         },5);
     }
     public function assignKnown(User $owner,User $vet,int $farm): void {
