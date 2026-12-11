@@ -12,7 +12,7 @@ class AuditTrail {
         'fecha','sesion','litros','calidad','observaciones','categoria','nombre_producto','fecha_aplicacion','proxima_aplicacion','fin_carencia','dias_carencia','costo',
         'monto','titulo','hora','zona_horaria','repeticion','hasta','recordatorio_minutos','excepciones','resultado','dias_gestacion','fecha_control','sin_servicio_registrado',
         'capacidad_animales','animales_actuales','dias_descanso','fecha_ultima_rotacion','tipo_pasto','enfermedad_prevenida','diagnostico',
-        'dosis','unidad_dosis','via_aplicacion','lote_medicamento','laboratorio','veterinario','crias','deleted_at'];
+        'dosis','unidad_dosis','via_aplicacion','lote_medicamento','laboratorio','veterinario','crias','photo_uuid','deleted_at'];
     public function values(Model $record):array {
         $out=[];foreach(self::FIELDS as $field)if(array_key_exists($field,$record->getAttributes())){
             $value=$record->getAttribute($field);$out[$field]=$value instanceof \DateTimeInterface?$value->format($field==='deleted_at'?'Y-m-d H:i:s':'Y-m-d'):$value;
@@ -23,6 +23,7 @@ class AuditTrail {
         $context=app(AuditContext::class)->current;$actor=$context['actor']??Auth::user();
         if(($context['restoring']['uuid']??null)===$record->client_uuid){$before=$context['restoring']['before'];$action='restore';}
         $after=$this->values($record);$fields=[];
+        if($before!==null&&$action==='update'&&($before['photo_uuid']??null)!==($after['photo_uuid']??null))$action='photo';
         foreach(array_unique(array_merge(array_keys($before??[]),array_keys($after))) as $field)if(($before[$field]??null)!==($after[$field]??null))$fields[]=$field;
         $this->insert((int)$record->user_id,$actor,$record instanceof Finca?$record->id:$record->finca_id,WorkspaceModules::name($record),
             ($context['reverts']??null)?'revert':$action,$record->client_uuid,(int)$record->version,$before,$after,$fields);

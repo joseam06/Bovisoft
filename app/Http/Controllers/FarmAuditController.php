@@ -7,7 +7,7 @@ class FarmAuditController extends Controller {
     public function index(Request $r,FarmInvitations $access){
         $access->owner($r->user());$d=$r->validate(['finca_id'=>'nullable|integer|min:1','actor_id'=>'nullable|integer|min:1',
             'module'=>'nullable|in:'.implode(',',array_merge(array_keys(WorkspaceModules::MODELS),['invitaciones','accesos'])),
-            'action'=>'nullable|in:create,update,delete,restore,purge,review,revert,assign,revoke,suspend,invite,resend,accept,decline,cancel',
+            'action'=>'nullable|in:create,update,delete,restore,purge,review,photo,revert,assign,revoke,suspend,invite,resend,accept,decline,cancel',
             'desde'=>'nullable|date_format:Y-m-d','hasta'=>'nullable|date_format:Y-m-d|after_or_equal:desde','q'=>'nullable|string|max:100']);
         if(!empty($d['finca_id']))app(FarmAccess::class)->authorize($r->user(),$d['finca_id']);
         $q=FarmAuditEvent::where('owner_id',$r->user()->id);

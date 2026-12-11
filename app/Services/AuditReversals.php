@@ -5,7 +5,7 @@ class AuditReversals {
     public function preview(User $owner,int $id):array {
         abort_unless($owner->isOwner(),404);
         $event=FarmAuditEvent::where('owner_id',$owner->id)->findOrFail($id);
-        abort_unless(in_array($event->action,['update','revert'],true)&&in_array($event->module,['fincas','animales','potreros','produccion','salud','actividades','reproduccion'],true),422,'Esta operación requiere su acción específica; no admite una reversión automática.');
+        abort_unless(in_array($event->action,['update','revert','photo'],true)&&in_array($event->module,['fincas','animales','potreros','produccion','salud','actividades','reproduccion'],true),422,'Esta operación requiere su acción específica; no admite una reversión automática.');
         abort_unless(array_diff($event->changed_fields,['animales_actuales','codigo','deleted_at']),422,'Este indicador deriva de otras operaciones y no se revierte de forma independiente.');
         $record=app(WorkspaceRecords::class)->find($owner,$event->module,$event->record_uuid,true);
         abort_unless((int)$record->version===(int)$event->record_version,409,'Existen cambios posteriores. No se sobrescribirán; revisa el registro actual.');

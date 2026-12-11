@@ -64,6 +64,7 @@ class FarmTrash {
             $record=$this->find($owner,$module,$uuid);abort_unless((int)$record->version===$version,409,'La versión cambió. No se eliminó ningún registro.');
             abort_unless(hash_equals((string)($record->codigo?:$uuid),$confirmation),422,'Escribe exactamente el código del registro.');
             if($this->dependencies($record,$module))throw ValidationException::withMessages(['dependencias'=>'Existen referencias activas o recuperables. No se eliminarán en cascada; revisa primero los registros relacionados.']);
+            if($record instanceof Animal)app(AnimalPhotos::class)->schedulePurge($owner,$record);
             DB::table('farm_purged_records')->insert(['owner_id'=>$owner->id,'module'=>$module,'record_uuid'=>$uuid,'code_hash'=>hash('sha256',(string)($record->codigo?:$uuid)),'version'=>$version+1,'purged_at'=>now()]);
             $record->version=$version+1;
             if($module==='produccion')app(ProductionJournal::class)->transaction($owner->id,fn()=>app(ProductionJournal::class)->record($record,'remove'));

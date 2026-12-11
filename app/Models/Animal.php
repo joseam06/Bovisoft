@@ -28,6 +28,7 @@ class Animal extends Model
         'estado',
         'finca_id',
         'potrero_id',
+        'photo_uuid',
         'user_id',
         // Campos de venta (agregados por módulo Finanzas)
         'fecha_venta',

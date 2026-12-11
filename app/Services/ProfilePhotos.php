@@ -37,10 +37,7 @@ final class ProfilePhotos
     }
     private function remote():\Illuminate\Http\Client\PendingRequest
     {
-        $url=rtrim((string)config('user-files.supabase_url'),'/');$key=(string)config('user-files.supabase_key');$bucket=(string)config('user-files.bucket');
-        if(!filter_var($url,FILTER_VALIDATE_URL)||parse_url($url,PHP_URL_SCHEME)!=='https'||parse_url($url,PHP_URL_USER)||parse_url($url,PHP_URL_QUERY)||!$key||!preg_match('/^[a-z0-9][a-z0-9_-]{0,62}$/',$bucket))throw new \RuntimeException('Almacenamiento persistente sin configurar.');
-        $headers=['apikey'=>$key];if(!str_starts_with($key,'sb_secret_'))$headers['Authorization']='Bearer '.$key;
-        return Http::baseUrl($url.'/storage/v1')->withHeaders($headers)->connectTimeout(3)->timeout(10)->withOptions(['allow_redirects'=>false]);
+        return app(PrivateImageStorage::class)->remote();
     }
     private function key(string $reference,int $owner):array
     {
@@ -49,7 +46,7 @@ final class ProfilePhotos
         throw new \RuntimeException('Referencia de fotografía no válida.');
     }
     private function objectUrl(string $key,bool $download=false):string
-    {return '/object/'.($download?'authenticated/':'').rawurlencode((string)config('user-files.bucket')).'/'.implode('/',array_map('rawurlencode',explode('/',$key)));}
+    {return app(PrivateImageStorage::class)->objectUrl($key,$download);}
     private function cacheKey(string $reference,int $owner):string{return 'bovi-private-photo:'.hash('sha256',config('user-files.supabase_url').':'.config('user-files.bucket').':'.$owner.':'.$reference);}
     private function forgetCache(string $reference,int $owner):void
     {try{Cache::store('file')->forget($this->cacheKey($reference,$owner));}catch(\Throwable){/* Remote storage remains authoritative. */}}

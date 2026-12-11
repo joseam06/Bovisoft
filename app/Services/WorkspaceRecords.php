@@ -175,7 +175,7 @@ class WorkspaceRecords
                 'tipo' => 'required|in:vaca,ternero,toro,novilla', 'sexo' => 'required|in:macho,hembra',
                 'raza' => 'nullable|string|max:100', 'fecha_nacimiento' => 'nullable|date_format:Y-m-d|before_or_equal:today',
                 'peso_actual' => 'nullable|numeric|min:0|max:9999.99', 'color' => 'nullable|string|max:100',
-                'observaciones' => 'nullable|string|max:20000', 'finca_id' => 'required|integer|min:1',
+                'observaciones' => 'nullable|string|max:20000', 'finca_id' => 'required|integer|min:1','photo_uuid'=>'sometimes|nullable|uuid',
                 'potrero_id' => 'nullable|integer|min:1', 'estado' => 'sometimes|required|string|max:50',
             ];
             if ($creating) {
@@ -184,6 +184,11 @@ class WorkspaceRecords
             }
             $data = Validator::make($input, $rules)->validate();
             if ($module === 'animales') {
+                if(!empty($data['photo_uuid'])){
+                    if($creating)throw ValidationException::withMessages(['photo_uuid'=>'Primero confirma el animal; su fotografía conservará la dependencia pendiente.']);
+                    \App\Models\AnimalPhoto::whereKey(strtolower($data['photo_uuid']))->where('owner_id',$user->id)->where('animal_id',$record->id)->where('state','ready')->whereNull('purge_requested_at')->firstOrFail();
+                    $data['photo_uuid']=strtolower($data['photo_uuid']);
+                }
                 $finca = Finca::delUsuario($user->id)->lockForUpdate()->find($data['finca_id']);
                 if (! $finca || (($creating || (int) $record->finca_id !== (int) $finca->id) && ! $finca->activa)) {
                     throw ValidationException::withMessages(['finca_id' => 'Selecciona una finca activa y autorizada de tu cuenta.']);

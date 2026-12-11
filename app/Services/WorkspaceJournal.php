@@ -92,6 +92,7 @@ class WorkspaceJournal
             $value[$field] = $record->$field;
         }
         if ($record instanceof Animal) {
+            $value['photo_uuid']=$record->photo_uuid;
             $value['finca_uuid'] = self::referenceUuid(Finca::class, $record->finca_id, $context);
             $value['fecha_nacimiento'] = $record->fecha_nacimiento?->format('Y-m-d');
             $value['venta_registrada'] = $record->ingreso_venta_id !== null;

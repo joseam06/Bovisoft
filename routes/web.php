@@ -46,6 +46,8 @@ Route::middleware([
     'verified',
 ])->group(function () {
     Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard');
+    Route::post('/animales/{animal}/fotografias',[App\Http\Controllers\AnimalPhotoController::class,'upload'])->whereUuid('animal')->middleware('throttle:30,1')->name('animal-photos.upload');
+    Route::get('/animales/{animal}/fotografias/{photo}/{kind}',[App\Http\Controllers\AnimalPhotoController::class,'read'])->whereUuid('animal')->whereUuid('photo')->whereIn('kind',['main','thumb'])->name('animal-photos.read');
     Route::middleware(App\Http\Middleware\CollaborationOnline::class)->group(function(){
     Route::get('/administracion/papelera',[App\Http\Controllers\FarmTrashController::class,'index'])->name('trash.index');
     Route::get('/administracion/papelera/{module}/{uuid}',[App\Http\Controllers\FarmTrashController::class,'show'])->name('trash.show');
