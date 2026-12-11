@@ -72,6 +72,26 @@
             tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
         });
     };
+    // Binary assets share the account vault's non-exportable key, but are kept
+    // outside its JSON so a queue edit never copies megabytes of image data.
+    base.animalPhotoAsset = async (actor, id, payload=null) => {
+        const db=await base.open();
+        return new Promise((resolve,reject)=>{
+            const tx=db.transaction(['state','vaults'],payload?'readwrite':'readonly');let result,failure;
+            const state=tx.objectStore('state').get('security');
+            state.onsuccess=()=>{
+                if(state.result?.accountId!==actor.accountId||state.result?.epoch!==actor.epoch||state.result?.pendingLogout){failure=new Error('La cuenta cambió. La fotografía anterior permanece protegida.');tx.abort();return;}
+                const current=tx.objectStore('vaults').get('automatic:'+actor.accountId);
+                current.onsuccess=()=>{
+                    if(current.result?.payload.generation!==actor.generation){failure=new Error('La copia local cambió. Vuelve a abrir la ficha.');tx.abort();return;}
+                    const name='animal-photo:'+actor.accountId+':'+id;
+                    if(payload){tx.objectStore('vaults').put({accountId:name,payload});result=true;}
+                    else {const read=tx.objectStore('vaults').get(name);read.onsuccess=()=>{result=read.result?.payload;};}
+                };
+            };
+            tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(failure||tx.error);
+        });
+    };
     base.commitAutomaticWorkspace = async (vault, epoch, revision, lease=null) => {
         const db = await base.open();
         return new Promise((resolve, reject) => {

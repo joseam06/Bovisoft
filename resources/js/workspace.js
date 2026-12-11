@@ -17,6 +17,9 @@ import {clearDashboardMap} from './dashboard-map';
 import {calendarRange,renderCalendar} from './calendar';
 import {localCalendarEvents,validateActivity,hydrateActivity} from './calendar-records';
 import {projectCalves,validateReproduction,hydrateReproduction,hydrateAnimalReproduction,calfValues} from './reproduction';
+import {animalPhotoUI} from './animal-photos';
+import {sealPhoto,readPhoto,photoValues,validatePhotoReply} from './sync/photo-assets';
+import {validateReply} from './sync/protocol';
 
 if (document.getElementById('offline-indicator')) startWorkspace();
 
@@ -50,6 +53,65 @@ function startWorkspace() {
     let syncPromise,profileCheckedAt=0;
     let searchControl,bellRows;
     let projectionSource, projectionModel, projectionDay;
+    const photoUI=animalPhotoUI({load:loadAnimalPhoto,save:saveAnimalPhoto});
+    const photoMeta=(row,photo,kind)=>({accountId:vault.accountId,generation:vault.generation,animal:row.record_uuid,photo,kind});
+    async function persistPhoto(row,photo,kind,blob){
+        const expected={...actor(),generation:vault.generation},meta=photoMeta(row,photo,kind),encryptionKey=key;
+        const payload=await sealPhoto(await blob.arrayBuffer(),encryptionKey,{...meta,mime:blob.type});
+        await assertActor(expected);
+        await (await workspaceStore()).animalPhotoAsset(expected,photo+':'+kind,payload);
+        await assertActor(expected);
+    }
+    async function localPhoto(row,kind){
+        const expected={...actor(),generation:vault.generation};
+        const payload=await (await workspaceStore()).animalPhotoAsset(expected,row.photo_uuid+':'+kind);
+        if(!payload)return null;
+        const bytes=await readPhoto(payload,key,photoMeta(row,row.photo_uuid,kind));await assertActor(expected);
+        return new Blob([bytes],{type:/^image\/(jpeg|png|webp|gif)$/.test(payload.mime)?payload.mime:'image/jpeg'});
+    }
+    async function loadAnimalPhoto(row,kind){
+        if(!row.photo_uuid)throw new Error('Sin fotografía registrada.');
+        const expected=key&&data?actor():null;
+        if(expected){await assertActor(expected);const local=await localPhoto(row,'source')||await localPhoto(row,kind);if(local)return local;}
+        if(!connected())throw new Error('Conecta para guardar esta fotografía en el dispositivo.');
+        const response=await fetch(`/animales/${row.record_uuid}/fotografias/${row.photo_uuid}/${kind}`,{cache:'no-store',headers:{Accept:'image/jpeg'}});
+        if(!response.ok)throw new Error('La fotografía no está disponible o ya no tienes acceso a ella.');
+        const blob=await response.blob();if(blob.type!=='image/jpeg'||blob.size>5*1024*1024)throw new Error('La respuesta no contiene una fotografía válida.');
+        if(expected){await assertActor(expected);await persistPhoto(row,row.photo_uuid,kind,blob);}
+        return blob;
+    }
+    async function uploadAnimalPhoto(row,keys,file,signal,csrf=session?.csrf_token){
+        const body=new FormData();body.set('photo_uuid',keys.photo_uuid);body.set('operation_uuid',keys.operation_uuid);body.set('photo',file,'animal-photo');
+        const response=await fetch(`/animales/${row.record_uuid}/fotografias`,{method:'POST',body,signal,cache:'no-store',headers:{Accept:'application/json','X-CSRF-TOKEN':csrf||''}});
+        const reply=await response.json().catch(()=>({}));
+        if(!response.ok)throw Object.assign(new Error(reply.message||'No se pudo guardar la fotografía. Tus cambios se conservan.'),{status:response.status});
+        return validatePhotoReply(reply,row.record_uuid,keys.photo_uuid);
+    }
+    async function saveAnimalPhoto(row,file,keys){
+        await bootPromise;
+        const photo=file?keys.photo_uuid:null;
+        if(key&&data){
+            await assertAccount();
+            if(file)await persistPhoto(row,photo,'source',file);
+            const delivery={immediate:connected(),photo_upload:file?{...keys}:null};
+            const uuid=await queueValues('animales',row,photoValues(row,photo),delivery);
+            let result='pending';
+            try{if(delivery.immediate)result=await confirmInteractive(delivery.operationId);}
+            finally{interactiveWrites.delete(delivery.operationId);renderControls();}
+            schedule(250);
+            return {row:findRecord('animales',uuid),message:result==='confirmed'?'Fotografía confirmada por el servidor.':result==='rejected'?'El cambio requiere revisión. La fotografía y tus valores se conservan.':'Guardado en este dispositivo. Pendiente de sincronizar.'};
+        }
+        // The veterinary client is not enabled offline yet. Its online write
+        // uses the exact same operation endpoint, versions and receipts.
+        if(!connected())throw new Error('Las fotografías sin conexión todavía no están habilitadas para esta cuenta. Conserva la selección y vuelve a conectar.');
+        const current=await identity();session=current;
+        if(!current.account_id)throw new Error('Inicia sesión antes de guardar la fotografía.');
+        if(file)await uploadAnimalPhoto(row,keys,file);
+        const operation={operation_uuid:keys.link_operation,record_uuid:row.record_uuid,module:'animales',type:'update',base_version:row.version,data:photoValues(row,photo)};
+        const reply=validateReply(await api('/operations',{account_id:current.account_id,device_uuid:senderId,operation}),operation,current.account_id);
+        if(![200,201].includes(reply.status))throw new Error(reply.error+' Tus valores permanecen en el formulario.');
+        return {row:reply.record,message:'Fotografía confirmada por el servidor.'};
+    }
     function installSearch(){searchControl=globalSearch({
         local:async()=>{if(!key||!data)return null;await assertAccount();return {model:projected(),queue:data.queue,complete:data.references.complete_modules};},
         online:connected,
@@ -148,6 +210,7 @@ function startWorkspace() {
         return result.views;
     }
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
+        photoUI.clear();
         clearDashboardMap(main);
         searchControl?.clear();
         projectionSource=projectionModel=projectionDay=null;
@@ -276,7 +339,8 @@ function startWorkspace() {
                 try{const img=document.createElement('img');img.src=originals[i].toDataURL();img.alt='Gráfica guardada';img.className=canvas.className;canvas.replaceWith(img);}catch{canvas.remove();}
             });
         }
-        clone.querySelectorAll('script,meta,input[name="_token"],input[type="password"],input[name="photo"],input[type="file"],[data-online-sensitive]').forEach(node=>node.remove());
+        clone.querySelectorAll('script,meta,input[name="_token"],input[type="password"],input[name="photo"],input[type="file"]:not([data-photo-input]),[data-online-sensitive]').forEach(node=>node.remove());
+        clone.querySelectorAll('[data-animal-photo] img').forEach(node=>{node.removeAttribute('src');node.hidden=true;});
         // Collection data comes from the complete catalog. Keep only the native
         // row pattern, avoiding thousands of duplicated rows in encrypted HTML.
         if(new URL(path,location.origin).pathname==='/animales')clone.querySelectorAll('#tabla-animales tbody tr').forEach((row,index)=>{if(index)row.remove();});
@@ -326,6 +390,7 @@ function startWorkspace() {
     }
     function hydrateFields(row) {
         const model=projected();
+        if(main.dataset.offlineModule==='animales')photoUI.refresh(row);
         if(main.dataset.offlineModule==='animales')hydrateAnimalReproduction(main,row,model);
         main.querySelectorAll('[data-offline-field]').forEach(node=>{
             const field=node.dataset.offlineField;let value=row[field];
@@ -578,7 +643,7 @@ function startWorkspace() {
             if(['ingresos','egresos'].includes(module))validateFinancial(module,values,current);
             if(module==='animales'&&(!current.fincas[values.finca_uuid]||current.fincas[values.finca_uuid].deleted))throw new Error('Selecciona una finca disponible.');
             const dependsOn=working.queue.filter(op=>op.record_uuid===uuid||modules[module].parents.some(parent=>op.module===parent.module&&op.record_uuid===values[parent.field]||parent.module==='animales'&&op.module==='reproduccion'&&op.data.crias?.some(c=>c.record_uuid===values[parent.field]))).map(op=>op.operation_uuid);
-            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn});
+            working.queue.push({operation_uuid:operationId,record_uuid:uuid,module,type:row?'update':'create',...(row?{base_version:row.version}:{}),data:values,before:row&&structuredClone(row),status:'pending',started:false,dependsOn,...(delivery.photo_upload?{photo_upload:delivery.photo_upload}:{})});
         });
         }catch(failure){interactiveWrites.delete(operationId);throw failure;}
         if(!delivery.immediate)notice('Guardado en este dispositivo. Pendiente de sincronizar.');
@@ -942,8 +1007,11 @@ function startWorkspace() {
                 const values = {...draft};if(op.module==='ingresos'&&values.tipo==='venta_animal')values.animal_base_version=projected(working).animales[values.animal_uuid]?.version;
                 for (const field of ['id','record_uuid','version','codigo','deleted','module','venta_registrada']) delete values[field];
                 const type = choice === 'copy' ? 'create' : draft.deleted ? 'delete' : 'update';
+                if(op.module==='animales'&&choice==='copy'&&values.photo_uuid)throw new Error('La fotografía pertenece al animal original. Crea primero el nuevo animal y selecciona su imagen desde la ficha; el borrador anterior se conserva.');
+                const photoUpload=affected.find(candidate=>candidate.photo_upload?.photo_uuid===values.photo_uuid)?.photo_upload;
                 working.queue.push({operation_uuid:crypto.randomUUID(), record_uuid:uuid, module:op.module, type,
                     ...(type === 'create' ? {} : {base_version:current.version}), data:type === 'delete' ? {} : values,
+                    ...(photoUpload?{photo_upload:photoUpload}:{}),
                     before:current, status:'pending', started:false, dependsOn:working.queue.filter(parent=>modules[op.module].parents.some(ref=>parent.module===ref.module&&parent.record_uuid===values[ref.field])).map(parent=>parent.operation_uuid)});
             }
         });
@@ -1017,6 +1085,21 @@ function startWorkspace() {
                     });
                     if(!sending)break;
                     uploading=!interactiveWrites.has(sending.operation_uuid);indicator();
+                    if(sending.photo_upload&&!sending.photo_upload.ready){
+                        try{
+                            const row={record_uuid:sending.record_uuid,photo_uuid:sending.photo_upload.photo_uuid};
+                            const file=await localPhoto(row,'source');
+                            if(!file)throw Object.assign(new Error('No se encontró la fotografía pendiente. Se conserva la operación para revisión.'),{code:'BOVI_ASSET_MISSING'});
+                            await leader.request(signal=>uploadAnimalPhoto(row,sending.photo_upload,file,signal));
+                            await assertActor(run);
+                            await change(working=>{const op=working.queue.find(op=>op.operation_uuid===sending.operation_uuid);if(op)op.photo_upload.ready=true;});
+                        }catch(failure){
+                            if([404,409,422].includes(failure.status)||failure.code==='BOVI_ASSET_MISSING'){
+                                await change(working=>{const op=working.queue.find(op=>op.operation_uuid===sending.operation_uuid);if(op){op.status='error';op.result={error:failure.message};}});continue;
+                            }
+                            throw failure;
+                        }
+                    }
                     const result=await leader.request(signal=>api('/operations',{
                         account_id:Number(run.accountId),device_uuid:device,operation:sending.wire,
                     },false,signal));
@@ -1162,7 +1245,7 @@ function startWorkspace() {
             if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload))await automaticDownload();
             if(restored&&connected()&&session?.workspace_enabled){
                 const profile=await accountProfile();
-                if(!data.views){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}
+                if(!data.views?.animales?.show?.includes('data-animal-photo')){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}
                 else if(JSON.stringify(profile)!==JSON.stringify(data.profile))await mutate(working=>{working.profile=profile;});
                 applyProfile(data.profile);
             }
@@ -1174,6 +1257,8 @@ function startWorkspace() {
             }
             if(shell&&!data)lock('Aún no hay datos guardados para esta cuenta. Se guardarán automáticamente al iniciar sesión con Internet.');
             enableOfflineForm();indicator();showSearchTarget();
+            if(key&&data&&/^\/animales\/[^/]+$/.test(location.pathname))photoUI.refresh(findRecord('animales',location.pathname.split('/')[2]));
+            else photoUI.refresh();
         })().finally(()=>{muted=false;});
         return bootPromise;
     }

@@ -9,6 +9,7 @@ if (PHP_SAPI === 'cli') {
     }
     if (! file_exists($database)) touch($database);
     $app = Tests\Support\FincasApplication::create($database, browser: true);
+    $app['config']->set('filesystems.disks.local.root',sys_get_temp_dir().'/bovisoft-collaboration-files-'.substr(sha1(dirname(__DIR__,2)),0,12));
     if (Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]) !== 0) throw new RuntimeException('Migración de fixture fallida');
     foreach (['owner', 'google-pending'] as $type) {
         if (App\Models\User::where('email', $type.'@example.test')->exists()) continue;
@@ -41,6 +42,7 @@ $public = realpath(dirname(__DIR__, 2).'/public');
 $asset = realpath($public.rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: '/'));
 if ($asset && str_starts_with($asset, $public.DIRECTORY_SEPARATOR) && is_file($asset)) return false;
 $app = Tests\Support\FincasApplication::create($database, browser: true);
+$app['config']->set('filesystems.disks.local.root',sys_get_temp_dir().'/bovisoft-collaboration-files-'.substr(sha1(dirname(__DIR__,2)),0,12));
 Illuminate\Support\Facades\Notification::fake();
 $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
 $request = Illuminate\Http\Request::capture();
