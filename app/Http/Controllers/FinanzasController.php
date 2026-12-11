@@ -14,11 +14,14 @@ use Illuminate\Support\Facades\DB;
 
 class FinanzasController extends Controller
 {
+    private function farms() { return app(\App\Services\FarmAccess::class)->farms(Auth::user()); }
+    private function animals() { return app(\App\Services\FarmAccess::class)->records(Animal::query(),Auth::user()); }
+    private function health() { return app(\App\Services\FarmAccess::class)->records(Salud::query(),Auth::user())->whereHas('animal',fn($q)=>$q->whereColumn('animales.user_id','salud.user_id')); }
     // ─── Panel principal ───
 
     public function index(Request $request)
     {
-        $userId = Auth::id();
+        $userId = Auth::user();
 
         // Período de análisis (por defecto: mes actual)
         $periodo = $request->get('periodo', 'mes');
@@ -57,11 +60,13 @@ class FinanzasController extends Controller
         // ── Últimos movimientos ──
         $ultimosIngresos = Ingreso::autorizadasPara($userId)->with(['finca', 'animal'])
             ->orderByDesc('fecha')
+            ->orderByDesc('id')
             ->limit(5)
             ->get();
 
         $ultimosEgresos = Egreso::autorizadasPara($userId)->with(['finca', 'animal'])
             ->orderByDesc('fecha')
+            ->orderByDesc('id')
             ->limit(5)
             ->get();
 
@@ -72,14 +77,16 @@ class FinanzasController extends Controller
         $balancePorFinca = $this->calcularBalancePorFinca($userId, $fechaInicio, $fechaFin);
 
         // ── Costos de salud (cruzados desde módulo Salud) ──
-        $costosSalud = Salud::where('user_id', $userId)
+        $costosSalud = $this->health()
             ->whereBetween('fecha_aplicacion', [$fechaInicio, $fechaFin])
             ->whereNotNull('costo')
             ->where('costo', '>', 0)
             ->sum('costo');
 
         // ── Fincas para el filtro ──
-        $fincas = Finca::where('user_id', $userId)->orderBy('nombre')->get();
+        $fincas = $this->farms()->orderBy('nombre')->get();
+        app(\App\Services\FarmReadProjection::class)->animals($ultimosIngresos, $request->user());
+        app(\App\Services\FarmReadProjection::class)->animals($ultimosEgresos, $request->user());
 
         return view('finanzas.index', compact(
             'totalIngresos', 'totalEgresos', 'balance',
@@ -95,9 +102,8 @@ class FinanzasController extends Controller
 
     public function createIngreso(Request $request)
     {
-        $userId  = Auth::id();
-        $fincas  = Finca::where('user_id', $userId)->where('activa', true)->orderBy('nombre')->get();
-        $animales = Animal::where('user_id', $userId)->whereHas('finca', fn ($q) => $q->delUsuario($userId))
+        $fincas  = $this->farms()->where('activa', true)->orderBy('nombre')->get();
+        $animales = $this->animals()
             ->where('estado', 'activo')
             ->with('finca')
             ->orderBy('nombre')
@@ -107,7 +113,7 @@ class FinanzasController extends Controller
 
         // Pre-selección de animal (desde botón "Vender" en show del animal)
         $animalPresel = $request->filled('animal_id')
-            ? Animal::where('user_id', $userId)->whereHas('finca', fn ($q) => $q->delUsuario($userId))->find($request->animal_id)
+            ? $this->animals()->find($request->animal_id)
             : null;
 
         $tipoPresel = $request->get('tipo', 'otro');
@@ -128,15 +134,16 @@ class FinanzasController extends Controller
 
     public function showIngreso(int $id)
     {
-        $ingreso = Ingreso::autorizadasPara(Auth::id())->with(['finca', 'animal', 'user'])
+        $ingreso = Ingreso::autorizadasPara(Auth::user())->with(['finca', 'animal', 'user'])
             ->findOrFail($id);
 
+        app(\App\Services\FarmReadProjection::class)->animals(collect([$ingreso]),Auth::user());
         return view('finanzas.ingresos.show', compact('ingreso'));
     }
 
     public function destroyIngreso(Request $request, int $id)
     {
-        $record = app(\App\Services\WorkspaceRecords::class)->find($request->user(), 'ingresos', $id);
+        $record = app(\App\Services\WorkspaceRecords::class)->find($request->user(), 'ingresos', $id, trashed: true);
         $result = app(\App\Services\FinancialService::class)->submit($request->user(), 'ingresos', 'delete', $request->all(), $record);
         if ($request->expectsJson()) return response()->json($result, $result['status'] >= 400 ? $result['status'] : 200);
         if ($result['status'] >= 400) return back()->withErrors($result['errors'] ?? ['movimiento' => 'No se guardó: '.$result['error']])->withInput($request->except('_token'));
@@ -147,9 +154,8 @@ class FinanzasController extends Controller
 
     public function createEgreso(Request $request)
     {
-        $userId    = Auth::id();
-        $fincas    = Finca::where('user_id', $userId)->where('activa', true)->orderBy('nombre')->get();
-        $animales  = Animal::where('user_id', $userId)->whereHas('finca', fn ($q) => $q->delUsuario($userId))
+        $fincas    = $this->farms()->where('activa', true)->orderBy('nombre')->get();
+        $animales  = $this->animals()
             ->where('estado', 'activo')
             ->with('finca')
             ->orderBy('nombre')
@@ -159,9 +165,10 @@ class FinanzasController extends Controller
 
         // Pre-llenar con datos de salud si viene desde el módulo salud
         $saludPresel = $request->filled('salud_id')
-            ? Salud::where('user_id', $userId)->find($request->salud_id)
+            ? $this->health()->find($request->salud_id)
             : null;
 
+        if($saludPresel)app(\App\Services\FarmReadProjection::class)->animals(collect([$saludPresel]),$request->user());
         return view('finanzas.egresos.create', compact(
             'fincas', 'animales', 'categorias', 'codigo', 'saludPresel'
         ));
@@ -178,15 +185,16 @@ class FinanzasController extends Controller
 
     public function showEgreso(int $id)
     {
-        $egreso = Egreso::autorizadasPara(Auth::id())->with(['finca', 'animal', 'salud', 'user'])
+        $egreso = Egreso::autorizadasPara(Auth::user())->with(['finca', 'animal', 'salud', 'user'])
             ->findOrFail($id);
 
+        app(\App\Services\FarmReadProjection::class)->animals(collect([$egreso]),Auth::user());
         return view('finanzas.egresos.show', compact('egreso'));
     }
 
     public function destroyEgreso(Request $request, int $id)
     {
-        $record = app(\App\Services\WorkspaceRecords::class)->find($request->user(), 'egresos', $id);
+        $record = app(\App\Services\WorkspaceRecords::class)->find($request->user(), 'egresos', $id, trashed: true);
         $result = app(\App\Services\FinancialService::class)->submit($request->user(), 'egresos', 'delete', $request->all(), $record);
         if ($request->expectsJson()) return response()->json($result, $result['status'] >= 400 ? $result['status'] : 200);
         if ($result['status'] >= 400) return back()->withErrors($result['errors'] ?? ['movimiento' => 'No se guardó: '.$result['error']])->withInput($request->except('_token'));
@@ -209,7 +217,7 @@ class FinanzasController extends Controller
         };
     }
 
-    private function calcularFlujoCaja(int $userId, ?int $fincaId): array
+    private function calcularFlujoCaja(\App\Models\User $userId, ?int $fincaId): array
     {
         $mesesNombres = [
             1 => 'Ene', 2 => 'Feb', 3 => 'Mar', 4 => 'Abr',
@@ -250,9 +258,9 @@ class FinanzasController extends Controller
         return $meses;
     }
 
-    private function calcularBalancePorFinca(int $userId, Carbon $inicio, Carbon $fin): array
+    private function calcularBalancePorFinca(\App\Models\User $userId, Carbon $inicio, Carbon $fin): array
     {
-        $fincas = Finca::where('user_id', $userId)->get();
+        $fincas = $this->farms()->get();
         $ingresos = Ingreso::autorizadasPara($userId)->whereBetween('fecha', [$inicio, $fin])->selectRaw('finca_id, SUM(monto) AS total')->groupBy('finca_id')->toBase()->pluck('total', 'finca_id');
         $egresos = Egreso::autorizadasPara($userId)->whereBetween('fecha', [$inicio, $fin])->selectRaw('finca_id, SUM(monto) AS total')->groupBy('finca_id')->toBase()->pluck('total', 'finca_id');
         $resultado = [];

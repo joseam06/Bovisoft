@@ -74,7 +74,7 @@
                     <dd class="text-gray-700 mt-0.5"><span data-offline-owner="egresos" data-offline-field="created_at">{{ $egreso->created_at->format('d/m/Y H:i') }}</span></dd>
                 </div>
                 <div>
-                    <dt class="text-gray-500 font-medium">Registrado por</dt>
+                    <dt class="text-gray-500 font-medium">Cuenta propietaria</dt>
                     <dd class="text-gray-700 mt-0.5"><span data-offline-owner="egresos" data-offline-field="user">{{ $egreso->user->name ?? '—' }}</span></dd>
                 </div>
             </dl>
@@ -131,7 +131,9 @@
     </div>
 
     {{-- Animal asociado (si existe) --}}
-    @if($egreso->animal)
+    @if($egreso->animal?->historical_reference)
+    <p class="rounded-xl bg-white p-4 text-gray-700">El movimiento conserva su referencia histórica. La ficha actual del animal está fuera de tus fincas asignadas.</p>
+    @elseif($egreso->animal)
     <div class="glass-effect border-4 border-white/50 rounded-2xl shadow-xl p-6">
         <h2 class="text-xl font-bold text-gray-800 mb-5 flex items-center gap-3">
             <span class="w-9 h-9 bg-gradient-to-br from-red-600 to-red-800 rounded-xl flex items-center justify-center shadow">

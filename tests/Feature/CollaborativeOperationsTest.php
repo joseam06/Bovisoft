@@ -251,4 +251,105 @@ class CollaborativeOperationsTest extends FincasTestCase
         $this->assertSoftDeleted($deletable);
         $this->assertDatabaseCount('egresos',1);
     }
+
+    private function financialKeys(): array
+    {
+        return ['operation_uuid'=>(string)\Illuminate\Support\Str::uuid(),'record_uuid'=>(string)\Illuminate\Support\Str::uuid(),'device_uuid'=>(string)\Illuminate\Support\Str::uuid()];
+    }
+
+    public function test_shared_financial_forms_replay_sale_and_reversal_once_and_isolate_accounts(): void
+    {
+        $cow=$this->animal($this->farm,'VENTA-COMPARTIDA');
+        $secret=$this->animal($this->hidden,'VENTA-RESERVADA');
+        app(WorkspaceRecords::class)->write($this->owner,'ingresos','create',['finca_id'=>$this->hidden->id,'tipo'=>'otro','monto'=>'999.99','fecha'=>today()->toDateString(),'descripcion'=>'INGRESO-PRIVADO']);
+        $this->login($this->vet);
+        $this->get('/finanzas')->assertOk()->assertDontSee('INGRESO-PRIVADO')->assertDontSee('RESERVADA');
+        $this->get('/finanzas/ingresos/nuevo')->assertOk()->assertSee('VENTA-COMPARTIDA')->assertDontSee('VENTA-RESERVADA');
+        $payload=$this->financialKeys()+['finca_id'=>$this->farm->id,'animal_id'=>$cow->id,'animal_base_version'=>1,'tipo'=>'venta_animal','monto'=>'123.45','fecha'=>today()->toDateString()];
+        $first=$this->postJson('/finanzas/ingresos',$payload)->assertOk()->assertJsonPath('status',201)->json();
+        $this->postJson('/finanzas/ingresos',$payload)->assertExactJson($first);
+        $sale=\App\Models\Ingreso::where('animal_id',$cow->id)->sole();
+        $this->assertSame($this->owner->id,$sale->user_id);
+        $this->assertSame('vendido',$cow->fresh()->estado);
+        $this->assertSame(2,$cow->fresh()->version);
+        $this->get('/finanzas/ingresos/'.$sale->id)->assertOk()->assertSee($sale->codigo);
+        $foreign=$payload;$foreign['operation_uuid']=(string)\Illuminate\Support\Str::uuid();$foreign['record_uuid']=(string)\Illuminate\Support\Str::uuid();$foreign['animal_id']=$secret->id;
+        $this->postJson('/finanzas/ingresos',$foreign)->assertNotFound();
+        $this->assertSame('activo',$secret->fresh()->estado);
+        $delete=$this->financialKeys()+['base_version'=>1];
+        $reversed=$this->deleteJson('/finanzas/ingresos/'.$sale->id,$delete)->assertOk()->assertJsonPath('status',200)->json();
+        $this->deleteJson('/finanzas/ingresos/'.$sale->id,$delete)->assertExactJson($reversed);
+        $this->assertSame('activo',$cow->fresh()->estado);
+        $this->assertSame(3,$cow->fresh()->version);
+        $this->assertSoftDeleted($sale);
+        $this->assertSame(2,DB::table('workspace_sync_receipts')->where('user_id',$this->vet->id)->count());
+        $this->assertSame(0,DB::table('workspace_sync_receipts')->where('user_id',$this->owner->id)->count());
+    }
+
+    public function test_shared_receipt_and_financial_effects_are_reauthorized_after_moves_and_revocation(): void
+    {
+        $cow=$this->animal($this->farm,'VENTA-HISTORICA');
+        $this->login($this->vet);
+        $payload=$this->financialKeys()+['finca_id'=>$this->farm->id,'animal_id'=>$cow->id,'animal_base_version'=>1,'tipo'=>'venta_animal','monto'=>'50.25','fecha'=>today()->toDateString()];
+        $this->postJson('/finanzas/ingresos',$payload)->assertOk()->assertJsonPath('status',201);
+        $sale=\App\Models\Ingreso::sole();
+        $move=$this->animalData($this->hidden);$move['nombre']='NOMBRE-VENTA-PRIVADO';$move['estado']='vendido';
+        app(WorkspaceRecords::class)->write($this->owner,'animales','update',$move+['base_version'=>2],$cow);
+        $this->get('/finanzas/ingresos/'.$sale->id)->assertOk()->assertDontSee('NOMBRE-VENTA-PRIVADO')->assertSee('referencia histórica');
+        $before=$cow->fresh()->getRawOriginal();
+        $this->deleteJson('/finanzas/ingresos/'.$sale->id,$this->financialKeys()+['base_version'=>1])->assertNotFound();
+        $this->assertSame($before,$cow->fresh()->getRawOriginal());
+        $this->assertNotSoftDeleted($sale);
+        $membership=$this->vet->farmMemberships()->where('finca_id',$this->farm->id)->firstOrFail();
+        app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$membership->version);
+        $op=['operation_uuid'=>$payload['operation_uuid'],'record_uuid'=>$payload['record_uuid'],'module'=>'ingresos','type'=>'create',
+            'data'=>['finca_uuid'=>$this->farm->client_uuid,'animal_uuid'=>$cow->client_uuid,'salud_uuid'=>null,'animal_base_version'=>1,'tipo'=>'venta_animal','monto'=>'50.25','fecha'=>$payload['fecha']]];
+        $this->postJson('/api/offline/v1/workspace/operations',['account_id'=>$this->vet->id,'device_uuid'=>$payload['device_uuid'],'operation'=>$op])->assertOk()->assertJsonPath('status',404)->assertJsonPath('error','record_unavailable');
+        $this->get('/finanzas/ingresos/'.$sale->id)->assertNotFound();
+        $this->assertSame(1,\App\Models\Ingreso::count());
+    }
+
+    public function test_authorization_rechecks_the_locked_record_after_a_concurrent_move(): void
+    {
+        $cow=$this->animal($this->farm,'CAMBIO-ENTRE-LECTURAS');$moved=false;
+        DB::listen(function($query)use(&$moved,$cow){
+            if(!$moved&&str_starts_with(strtolower($query->sql),'select')&&str_contains($query->sql,'authorized_farm')&&str_contains($query->sql,'animales')){
+                $moved=true;
+                DB::table('animales')->where('id',$cow->id)->update(['finca_id'=>$this->hidden->id]);
+            }
+        });
+        try {app(WorkspaceRecords::class)->find($this->vet,'animales',$cow->id);$this->fail('Se autorizó una ubicación anterior');}
+        catch(ModelNotFoundException){$this->assertTrue($moved);$this->assertSame($this->hidden->id,$cow->fresh()->finca_id);}
+    }
+
+    public function test_global_search_authorizes_every_module_and_does_not_infer_private_animal_names(): void
+    {
+        $records=app(WorkspaceRecords::class);
+        $this->farm->nombre='BUSQ-FINCA';$this->farm->save();
+        $this->hidden->nombre='BUSQ-PRIVADA';$this->hidden->save();
+        $cow=$this->animal($this->farm,'BUSQ-ANIMAL');$secret=$this->animal($this->hidden,'BUSQ-SECRETO');
+        $records->write($this->owner,'potreros','create',['finca_id'=>$this->farm->id,'nombre'=>'BUSQ-POTRERO','estado'=>'activo']);
+        $refs=['finca_id'=>$this->farm->id,'animal_id'=>$cow->id];
+        $records->write($this->owner,'produccion','create',$refs+['fecha'=>today()->toDateString(),'litros'=>'10.25']);
+        $records->write($this->owner,'salud','create',$refs+['tipo'=>'vacunacion','nombre_producto'=>'BUSQ-VACUNA','fecha_aplicacion'=>today()->toDateString(),'estado'=>'completado']);
+        $records->write($this->owner,'ingresos','create',$refs+['tipo'=>'otro','monto'=>'12.50','fecha'=>today()->toDateString(),'descripcion'=>'BUSQ-INGRESO']);
+        $records->write($this->owner,'egresos','create',$refs+['categoria'=>'otro','monto'=>'1.25','fecha'=>today()->toDateString(),'descripcion'=>'BUSQ-EGRESO']);
+        $records->write($this->owner,'actividades','create',$refs+['titulo'=>'BUSQ-ACTIVIDAD','categoria'=>'personalizada','fecha'=>today()->toDateString(),'estado'=>'pendiente','repeticion'=>'ninguna','zona_horaria'=>'America/Bogota','recordatorio_minutos'=>0]);
+        $records->write($this->owner,'reproduccion','create',$refs+['tipo'=>'celo','fecha'=>today()->toDateString(),'dias_gestacion'=>283,'observaciones'=>'BUSQ-REPRODUCCION']);
+        $this->login($this->vet);
+        $result=$this->getJson('/api/buscar?q=BUSQ')->assertOk()->json();
+        $this->assertEqualsCanonicalizing(['fincas','animales','potreros','produccion','salud','ingresos','egresos','actividades','reproduccion'],array_values(array_unique(array_column($result['records'],'module'))));
+        $this->assertStringNotContainsString('BUSQ-SECRETO',json_encode($result));
+        $this->assertStringNotContainsString('BUSQ-PRIVADA',json_encode($result));
+        $move=$this->animalData($this->hidden);$move['nombre']='BUSQ-NOMBRE-MOVIDO';
+        $records->write($this->owner,'animales','update',$move+['base_version'=>1],$cow);
+        $this->getJson('/api/buscar?q=NOMBRE-MOVIDO')->assertOk()->assertJsonPath('total',0);
+        $this->getJson('/api/buscar?q=BUSQ&farm='.$this->hidden->client_uuid)->assertOk()->assertJsonPath('total',0);
+        $history=$this->getJson('/api/buscar?q=BUSQ-FINCA')->assertOk()->json();
+        $this->assertNotEmpty($history['records']);
+        $this->assertStringNotContainsString('BUSQ-NOMBRE-MOVIDO',json_encode($history));
+        $membership=$this->vet->farmMemberships()->where('finca_id',$this->farm->id)->firstOrFail();
+        app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$membership->version);
+        $this->getJson('/api/buscar?q=BUSQ')->assertOk()->assertJsonPath('total',0);
+    }
 }

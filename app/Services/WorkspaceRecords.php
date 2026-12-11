@@ -30,7 +30,12 @@ class WorkspaceRecords
         if ($trashed) $query->withTrashed();
         $record = $access->records($query, $user)->where($uuid ? 'client_uuid' : 'id', $key)->firstOrFail();
         // Domain services retain canonical ownership; never log in as this user.
-        return $this->findOwned(User::findOrFail($record->user_id), $module, $key, $uuid, $trashed);
+        $current = $this->findOwned(User::findOrFail($record->user_id), $module, $key, $uuid, $trashed);
+        // A concurrent move may have completed between the access query and
+        // acquiring the domain row lock. Recheck the locked row's actual farm.
+        $farm = $access->authorize($user, (int) $current->finca_id);
+        abort_if((int) $farm->user_id !== (int) $current->user_id, 404);
+        return $current;
     }
 
     private function findOwned(User $user, string $module, int|string $key, bool $uuid = false, bool $trashed = false): Model
@@ -74,6 +79,14 @@ class WorkspaceRecords
                 throw ValidationException::withMessages(['finca_id' => 'El traslado entre propietarios requiere un proceso específico. La propiedad del registro se conserva.']);
             }
             $input = $access->authorizeReferences($user, $farm, $input, $record);
+            // Authorize actual side-effect targets, not just the main row. A
+            // historical sale must not reactivate an animal in an unassigned farm.
+            if ($module === 'ingresos' && $record?->tipo === 'venta_animal' && $record->animal_id) {
+                $access->records(Animal::query(), $user)->whereKey($record->animal_id)->lockForUpdate()->firstOrFail();
+            }
+            if ($module === 'egresos' && $record?->salud_id) {
+                $access->records(\App\Models\Salud::query(), $user)->whereKey($record->salud_id)->lockForUpdate()->firstOrFail();
+            }
             return $this->writeOwned(User::findOrFail($farm->user_id), $module, $type, $input, $record, $uuid);
         }, 5);
     }

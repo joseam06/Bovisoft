@@ -33,12 +33,7 @@ final class GlobalSearch
 
     private static function authorized(string $module,User $user)
     {
-        $class=WorkspaceModules::MODELS[$module];
-        $query=in_array($module,['ingresos','egresos'])?FinancialService::authorized($class,$user->id):$class::where('user_id',$user->id);
-        if($module!=='fincas')$query->whereHas('finca',fn($q)=>$q->delUsuario($user->id));
-        if(in_array($module,['salud','produccion']))$query->whereHas('animal',fn($q)=>$q->where('user_id',$user->id));
-        if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
-        return $query;
+        return app(FarmAccess::class)->module($user,$module);
     }
 
     public function query(User $user, array $input): array
@@ -61,8 +56,8 @@ final class GlobalSearch
                 $pattern='%'.str_replace(['!','%','_'],['!!','!%','!_'],$token).'%';
                 $query->where(function($q)use($fields,$pattern,$module,$user,$token){
                     $q->whereRaw(self::folded("CONCAT_WS(' ', ".implode(', ',$fields).')')." LIKE ? ESCAPE '!'",[$pattern]);
-                    if($module!=='fincas')$q->orWhereIn('finca_id',\App\Models\Finca::delUsuario($user->id)->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
-                    if(in_array($module,['salud','produccion','ingresos','egresos']))$q->orWhereIn('animal_id',\App\Models\Animal::where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id))->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
+                    if($module!=='fincas')$q->orWhereIn('finca_id',app(FarmAccess::class)->farms($user)->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
+                    if(in_array($module,['salud','produccion','ingresos','egresos']))$q->orWhereIn('animal_id',app(FarmAccess::class)->records(\App\Models\Animal::query(),$user)->select('id')->whereRaw(self::folded("CONCAT_WS(' ', nombre, codigo)")." LIKE ? ESCAPE '!'",[$pattern]));
                     $date=['produccion'=>'fecha','salud'=>'fecha_aplicacion','ingresos'=>'fecha','egresos'=>'fecha','actividades'=>'fecha','reproduccion'=>'fecha'][$module]??null;
                     if($date&&preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$token,$parts)
                         &&checkdate((int)$parts[2],(int)$parts[3],(int)$parts[1]))$q->orWhereDate($date,$token);
@@ -89,8 +84,8 @@ final class GlobalSearch
             }
             $animals=array_merge($animals,$rows->pluck('animal_id')->filter()->all());
         }
-        $farmRows=\App\Models\Finca::where('user_id',$user->id)->get(['id','client_uuid','nombre','codigo']);
-        $animalRows=\App\Models\Animal::where('user_id',$user->id)->whereHas('finca',fn($q)=>$q->delUsuario($user->id))->whereIn('id',array_unique($animals))->get(['id','client_uuid','nombre','codigo']);
+        $farmRows=app(FarmAccess::class)->farms($user)->get(['id','client_uuid','nombre','codigo']);
+        $animalRows=app(FarmAccess::class)->records(\App\Models\Animal::query(),$user)->whereIn('id',array_unique($animals))->get(['id','client_uuid','nombre','codigo']);
         $farms=$farmRows->pluck('client_uuid','id');$animalUuids=$animalRows->pluck('client_uuid','id');
         foreach($records as &$record){
             if(isset($record['finca_id']))$record['finca_uuid']=$farms[$record['finca_id']]??null;

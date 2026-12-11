@@ -56,6 +56,7 @@ class WorkspaceSync
                 if (! isset($savedResult['record']) && ! isset($savedResult['current'])) {
                     return $savedResult;
                 }
+                if ($user->isVeterinarian()) return $savedResult;
                 $class = self::MODULES[$op['module']];
                 $record = $class::withTrashed()->where('user_id', $user->id)->where('client_uuid', $op['record_uuid'])->first();
                 if (! $record || ($op['module'] !== 'perfil' && ! $record instanceof Finca && ! Finca::withTrashed()->where('user_id', $user->id)->whereKey($record->finca_id)->exists())
@@ -71,12 +72,14 @@ class WorkspaceSync
                 $result = DB::transaction(function () use ($user, $op) {
                     $class = self::MODULES[$op['module']];
                     $record = null;
+                    $ownerId = $user->id;
                     if ($op['type'] === 'create') {
                         if ($class::withTrashed()->where('client_uuid', $op['record_uuid'])->exists()) {
                             return ['status' => 409, 'error' => 'record_uuid_exists'];
                         }
                     } else {
                         $record = $this->records->find($user, $op['module'], $op['record_uuid'], uuid: true, trashed: true);
+                        $ownerId = $record->user_id;
                         if ($record->trashed() || (int) $record->version !== (int) $op['base_version']) {
                             throw new WorkspaceVersionConflict($record);
                         }
@@ -85,34 +88,35 @@ class WorkspaceSync
                     unset($data['user_id'], $data['codigo'], $data['finca_id'], $data['version'], $data['client_uuid']);
                     if (! in_array($op['module'], ['fincas','perfil'], true) && $op['type'] !== 'delete') {
                         $ref = Validator::make($data, ['finca_uuid' => 'required|uuid'])->validate();
-                        $finca = Finca::delUsuario($user->id)->where('client_uuid', strtolower($ref['finca_uuid']))->lockForUpdate()->first();
+                        $finca = app(FarmAccess::class)->farms($user)->where('client_uuid', strtolower($ref['finca_uuid']))->lockForUpdate()->first();
                         if (! $finca) {
                             throw ValidationException::withMessages(['finca_uuid' => 'La finca no está disponible. Sincroniza o resuelve primero su operación.']);
                         }
                         $data['finca_id'] = $finca->id;
+                        $ownerId = $finca->user_id;
                         if (in_array($op['module'], ['ingresos','egresos'], true)) {
                             Validator::make($data, ['animal_uuid' => 'nullable|uuid', 'salud_uuid' => 'nullable|uuid'])->validate();
-                            $data['animal_id'] = empty($data['animal_uuid']) ? null : Animal::where('user_id', $user->id)->where('client_uuid', $data['animal_uuid'])->lockForUpdate()->firstOrFail()->id;
-                            if ($op['module'] === 'egresos') $data['salud_id'] = empty($data['salud_uuid']) ? null : \App\Models\Salud::where('user_id', $user->id)->where('client_uuid', $data['salud_uuid'])->lockForUpdate()->firstOrFail()->id;
+                            $data['animal_id'] = empty($data['animal_uuid']) ? null : Animal::where('user_id', $ownerId)->where('client_uuid', strtolower($data['animal_uuid']))->lockForUpdate()->firstOrFail()->id;
+                            if ($op['module'] === 'egresos') $data['salud_id'] = empty($data['salud_uuid']) ? null : \App\Models\Salud::where('user_id', $ownerId)->where('client_uuid', strtolower($data['salud_uuid']))->lockForUpdate()->firstOrFail()->id;
                         }
                         if (in_array($op['module'], ['produccion', 'salud'], true)) {
                             Validator::make($data, ['animal_uuid' => 'required|uuid'])->validate();
-                            $data['animal_id'] = Animal::where('user_id', $user->id)->where('client_uuid', strtolower($data['animal_uuid']))->lockForUpdate()->firstOrFail()->id;
+                            $data['animal_id'] = Animal::where('user_id', $ownerId)->where('client_uuid', strtolower($data['animal_uuid']))->lockForUpdate()->firstOrFail()->id;
                         }
                         if ($op['module'] === 'animales' && array_key_exists('potrero_uuid', $data)) {
                             Validator::make($data, ['potrero_uuid' => 'nullable|uuid'])->validate();
-                            $data['potrero_id'] = $data['potrero_uuid'] ? Potrero::where('user_id', $user->id)->where('finca_id', $finca->id)
+                            $data['potrero_id'] = $data['potrero_uuid'] ? Potrero::where('user_id', $ownerId)->where('finca_id', $finca->id)
                                 ->where('client_uuid', strtolower($data['potrero_uuid']))->lockForUpdate()->firstOrFail()->id : null;
                         }
                     }
                     $animalId=in_array($op['module'],['ingresos','egresos'],true)?($data['animal_id']??$record?->animal_id):null;
-                    $oldPotrero=$animalId?Animal::where('user_id',$user->id)->whereKey($animalId)->value('potrero_id'):null;
+                    $oldPotrero=$animalId?Animal::where('user_id',$ownerId)->whereKey($animalId)->value('potrero_id'):null;
                     $saved = $this->records->write($user, $op['module'], $op['type'], $data + (isset($op['base_version']) ? ['base_version' => $op['base_version']] : []), $record, $op['record_uuid']);
                     $related=[];
-                    if($animalId){$a=Animal::where('user_id',$user->id)->findOrFail($animalId);$related[]=['module'=>'animales','record'=>WorkspaceJournal::serialize($a)];
-                        foreach(array_unique(array_filter([$oldPotrero,$a->potrero_id])) as $id){$p=Potrero::where('user_id',$user->id)->find($id);if($p)$related[]=['module'=>'potreros','record'=>WorkspaceJournal::serialize($p)];}}
-                    if($saved instanceof \App\Models\Egreso && $saved->salud_id){$s=\App\Models\Salud::where('user_id',$user->id)->find($saved->salud_id);if($s)$related[]=['module'=>'salud','record'=>WorkspaceJournal::serialize($s)];}
-                    if($saved instanceof \App\Models\Reproduccion)foreach($saved->crias??[] as $child){$a=Animal::where('user_id',$user->id)->where('client_uuid',$child['record_uuid'])->firstOrFail();$related[]=['module'=>'animales','record'=>WorkspaceJournal::serialize($a)];if($a->potrero_id){$p=Potrero::where('user_id',$user->id)->findOrFail($a->potrero_id);$related[]=['module'=>'potreros','record'=>WorkspaceJournal::serialize($p)];}}
+                    if($animalId){$a=Animal::where('user_id',$ownerId)->findOrFail($animalId);if($this->visibleRelated($user,$a))$related[]=['module'=>'animales','record'=>WorkspaceJournal::serialize($a)];
+                        foreach(array_unique(array_filter([$oldPotrero,$a->potrero_id])) as $id){$p=Potrero::where('user_id',$ownerId)->find($id);if($p&&$this->visibleRelated($user,$p))$related[]=['module'=>'potreros','record'=>WorkspaceJournal::serialize($p)];}}
+                    if($saved instanceof \App\Models\Egreso && $saved->salud_id){$s=\App\Models\Salud::where('user_id',$ownerId)->find($saved->salud_id);if($s&&$this->visibleRelated($user,$s))$related[]=['module'=>'salud','record'=>WorkspaceJournal::serialize($s)];}
+                    if($saved instanceof \App\Models\Reproduccion)foreach($saved->crias??[] as $child){$a=Animal::where('user_id',$ownerId)->where('client_uuid',$child['record_uuid'])->firstOrFail();if($this->visibleRelated($user,$a))$related[]=['module'=>'animales','record'=>WorkspaceJournal::serialize($a)];if($a->potrero_id){$p=Potrero::where('user_id',$ownerId)->findOrFail($a->potrero_id);if($this->visibleRelated($user,$p))$related[]=['module'=>'potreros','record'=>WorkspaceJournal::serialize($p)];}}
 
                     return ['status' => $op['type'] === 'create' ? 201 : 200, 'record' => WorkspaceJournal::serialize($saved),'related'=>$related];
                 });
@@ -290,6 +294,7 @@ class WorkspaceSync
 
     private function receiptAuthorized(User $user, string $module, array $result): bool
     {
+        if ($user->isVeterinarian()) return $this->collaborativeReceiptAuthorized($user, $module, $result);
         $values = $result['related'] ?? [];
         foreach (['record', 'current'] as $field) {
             if (isset($result[$field])) $values[] = ['module' => $module, 'record' => $result[$field]];
@@ -314,6 +319,33 @@ class WorkspaceSync
                 if (! empty($value['record'][$field]) && ! $parent::withTrashed()->where('user_id', $user->id)->where('client_uuid', $value['record'][$field])->exists()) return false;
             }
             foreach($value['record']['crias']??[] as $child)if(!Animal::where('user_id',$user->id)->whereHas('finca',fn($q)=>$q->delUsuario($user->id))->where('client_uuid',$child['record_uuid'])->exists())return false;
+        }
+        return true;
+    }
+
+    private function visibleRelated(User $actor, \Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return $actor->isOwner() || app(FarmAccess::class)->records($record->newQuery(),$actor)->whereKey($record->id)->exists();
+    }
+
+    private function collaborativeReceiptAuthorized(User $actor, string $module, array $result): bool
+    {
+        $values=$result['related']??[];
+        foreach(['record','current'] as $field)if(isset($result[$field]))$values[]=['module'=>$module,'record'=>$result[$field]];
+        foreach($values as $value){
+            try{$record=$this->records->find($actor,$value['module'],$value['record']['record_uuid']??'',uuid:true,trashed:true);}
+            catch(ModelNotFoundException|AuthorizationException){return false;}
+            if($record instanceof Finca)return false; // No configuration writes by veterinarians.
+            if(!empty($value['record']['finca_uuid'])&&!app(FarmAccess::class)->farms($actor)->where('client_uuid',$value['record']['finca_uuid'])->exists())return false;
+            foreach(['animal'=>Animal::class,'potrero'=>Potrero::class,'salud'=>\App\Models\Salud::class,'madre'=>Animal::class,'padre'=>Animal::class,'ingreso_venta'=>\App\Models\Ingreso::class] as $name=>$class){
+                $reference=$value['record'][$name.'_uuid']??null;if(!$reference)continue;
+                $parent=$class::withTrashed()->where('user_id',$record->user_id)->where('client_uuid',$reference)->first();
+                if(!$parent)return false;
+                if($this->visibleRelated($actor,$parent))continue;
+                // A main historical row may keep its original UUID reference;
+                // this exception never authorizes replay of a full related row.
+                if(!in_array($value['module'],['produccion','salud','ingresos','egresos','actividades','reproduccion'],true)||(int)$record->getAttribute($name.'_id')!==(int)$parent->id)return false;
+            }
         }
         return true;
     }

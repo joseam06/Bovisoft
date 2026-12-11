@@ -50,9 +50,9 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Continuar fase 3 después de los componentes validados Fincas/Animales/Potreros/Producción/Salud. Ya existe la frontera actor/propietario en `WorkspaceRecords`, pero faltan los consumidores de Finanzas, Calendario, Reproducción, Dashboard, Alertas, Reportes y búsqueda, y las APIs de descarga/envío. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
+Continuar fase 3 después de los componentes validados Fincas/Animales/Potreros/Producción/Salud/Finanzas y búsqueda global. Ya existe la frontera actor/propietario en `WorkspaceRecords` y el envío idempotente admite actores compartidos, pero faltan Calendario, Reproducción, Dashboard, Alertas y Reportes, y las APIs de descarga/cambios. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
 
-Pasos inmediatos: (1) adaptar consultas y relaciones de los módulos restantes sin ampliar acceso a otras fincas del mismo propietario; (2) reutilizar `FarmReadProjection` para historiales con animal trasladado sin exponer la ficha actual no asignada; (3) integrar las solicitudes idempotentes de `FinancialService::submit` y la autorización de UUID/recibos de `WorkspaceSync::apply` con actor y propietario separados; no crear otro procesador financiero; (4) adaptar `CalendarEvents`, `ReproductionReadModel`, `DashboardInsights`, `GlobalSearch`, Alertas y Reportes con filtros por finca y relaciones autorizadas; (5) unificar snapshots/cambios/manifiestos antes de habilitar la preparación veterinaria. Después continuar fases 4–11. Las pruebas ya satisfactorias de los componentes sin nuevos cambios no se repiten.
+Pasos inmediatos: (1) adaptar `CalendarEvents`, `ReproductionReadModel`, `DashboardInsights`, Alertas y Reportes usando `FarmAccess::module`, sin ampliar acceso a otras fincas del mismo propietario; (2) reutilizar `FarmReadProjection` para historiales con animal trasladado sin exponer la ficha actual no asignada; (3) unificar snapshots/cambios/manifiestos antes de habilitar la preparación veterinaria. `FinancialService::submit` y `WorkspaceSync::apply` ya reutilizan recibos por actor y propietario canónico; no reconstruirlos. Después continuar fases 4–11. Las pruebas ya satisfactorias de los componentes sin nuevos cambios no se repiten.
 
 **Estado temporal explícito:** la preparación offline automática continúa íntegra para propietarios; no se habilita aún para veterinarios en `/offline/session`. El protocolo actual solo descarga propiedad individual y proyectaría una lista vacía sobre las vistas compartidas SSR. La fase 9 debe habilitarlo únicamente después de adaptar manifiestos, cursores, revalidación de snapshots, revocaciones y bloqueo conservando pendientes. No hay límite temporal ni botón nuevo. Esta restricción de una integración en curso no es el resultado final solicitado.
 
@@ -110,6 +110,22 @@ Se corrigieron atributos `selected` que estaban envueltos incorrectamente en eti
 - La cobertura colaborativa completa offline, las pruebas de revocación en múltiples pestañas y las pruebas físicas siguen pendientes de fases 9 y 10; el escenario comprobado de propietario no basta para declararlas completas.
 
 ## Fuentes y límites de infraestructura
+
+### Continuación de fase 3 · Finanzas y búsqueda (segunda sesión)
+
+Finanzas: consultas, totales, balances, filtros, formularios, detalles y efectos asociados admiten veterinarios exclusivamente por finca. Se preserva la ausencia de edición financiera en el producto actual; no se inventa un flujo nuevo. Las altas y reversiones normales reutilizan `FinancialService::submit` → `WorkspaceSync::apply` → `WorkspaceRecords`, con recibos por actor y escrituras por propietario canónico. Repetir también una eliminación normal ya confirmada devuelve su recibo sin otra reversión. Las fichas históricas no revelan atributos actuales de animales no asignados; la etiqueta identifica la cuenta propietaria sin atribuirle falsamente la autoría de un veterinario. Los últimos movimientos se ordenan por fecha e ID para mostrar de forma estable el recién creado.
+
+Se revalidan los objetivos de los efectos secundarios: una venta histórica no puede reactivar un animal trasladado a una finca no asignada. Los recibos se reautorizan antes de devolver resultados principales y relacionados; la revocación impide reutilizarlos para obtener datos. Se corrigió además una carrera entre la primera consulta de acceso y el bloqueo del registro: `WorkspaceRecords::find` vuelve a comprobar la finca real del registro bloqueado.
+
+`FarmAccess::module` centraliza consultas de módulos con propiedad canónica y referencias coherentes. Búsqueda global lo utiliza tanto para coincidencias como para referencias; buscar el nombre actual de un animal trasladado no permite inferir datos de una finca no asignada. Mantiene los contratos y la forma de las consultas de propietarios.
+
+Pruebas nuevas y dependencias afectadas, sin repetir fases 0–2:
+
+- PostgreSQL 17.11: Workspace/Finanzas existentes, 16 pruebas / 162 aserciones, satisfactorias, incluida concurrencia real de ventas y rollback. Escenarios nuevos de venta/reversión compartida y reenvíos, revocación/traslado y carrera de autorización: satisfactorios (la prueba de replay se ajustó para repetir exactamente el payload original, incluido `salud_uuid: null`).
+- MariaDB 10.4.28: esos tres escenarios nuevos, 3 pruebas / 39 aserciones satisfactorias.
+- Búsqueda en PostgreSQL: regresión existente 1/42 y nuevo recorrido de nueve módulos 1/13, satisfactorios. MariaDB: nuevo recorrido 1/13 satisfactorio. Verifica fincas privadas, referencias, nombres tras traslado y revocación.
+- Chromium: alta financiera mediante el formulario habitual con toque, detalle confirmado, filtros sin finca privada y anchos 390/768/1440 sin desbordamiento ni errores JS. `tests/browser/collaborative_finance.py`. La primera expectativa del ejecutor buscaba la descripción en un resumen que solo muestra tipo/importe; se verificó correctamente desde el enlace nativo al detalle.
+- Preparación offline veterinaria sigue sin habilitar hasta cerrar descarga, revocaciones y consumidores restantes. No hubo migraciones nuevas ni cambios en producción.
 
 Se consultó la documentación oficial de [RLS de PostgreSQL en Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security) y su changelog antes de diseñar la protección de las tablas. No se consultó ninguna base, bucket o configuración de producción. RLS sin políticas públicas complementa las revocaciones de privilegios; el backend Laravel necesita el rol de base autorizado a las tablas. Los usuarios de Laravel no se equiparan a `auth.uid()` de Supabase.
 

@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class FinancialService
 {
-    public static function authorized(string $class, int $owner)
+    public static function authorized(string $class, int|User $owner)
     {
         return $class::autorizadasPara($owner);
     }
@@ -76,9 +76,9 @@ class FinancialService
         $keys = Validator::make($input, ['operation_uuid' => 'required|uuid', 'record_uuid' => 'required|uuid', 'device_uuid' => 'required|uuid'])->validate();
         $data = array_intersect_key($input, array_flip(['finca_id','animal_id','salud_id','tipo','categoria','monto','fecha','descripcion','observaciones','comprador_nombre','comprador_telefono','comprador_documento','animal_base_version']));
         if ($type !== 'delete') {
-            $farm = Finca::delUsuario($user->id)->findOrFail($input['finca_id'] ?? 0);$data['finca_uuid'] = $farm->client_uuid;unset($data['finca_id']);
+            $farm = app(FarmAccess::class)->farms($user)->findOrFail($input['finca_id'] ?? 0);$data['finca_uuid'] = $farm->client_uuid;unset($data['finca_id']);
             foreach (['animal' => Animal::class, 'salud' => Salud::class] as $field => $class) {
-                $related = empty($input[$field.'_id']) ? null : $class::where('user_id', $user->id)->where('finca_id', $farm->id)->findOrFail($input[$field.'_id']);
+                $related = empty($input[$field.'_id']) ? null : app(FarmAccess::class)->records($class::query(), $user)->where('finca_id', $farm->id)->findOrFail($input[$field.'_id']);
                 $data[$field.'_uuid'] = $related?->client_uuid;unset($data[$field.'_id']);
             }
         }

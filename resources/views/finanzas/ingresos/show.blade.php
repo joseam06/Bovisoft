@@ -74,7 +74,7 @@
                     <dd class="text-gray-700 mt-0.5"><span data-offline-owner="ingresos" data-offline-field="created_at">{{ $ingreso->created_at->format('d/m/Y H:i') }}</span></dd>
                 </div>
                 <div>
-                    <dt class="text-gray-500 font-medium">Registrado por</dt>
+                    <dt class="text-gray-500 font-medium">Cuenta propietaria</dt>
                     <dd class="text-gray-700 mt-0.5"><span data-offline-owner="ingresos" data-offline-field="user">{{ $ingreso->user->name ?? '—' }}</span></dd>
                 </div>
             </dl>
@@ -113,7 +113,7 @@
                         class="flex items-center gap-3 w-full px-4 py-3 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-bold rounded-xl transition-all text-sm">
                         <i class="fa-solid fa-plus w-4 text-center"></i> Nuevo ingreso
                     </a>
-                    @if($ingreso->animal)
+                    @if($ingreso->animal && !$ingreso->animal->historical_reference)
                     <a href="{{ route('animales.show', $ingreso->animal) }}"
                         class="flex items-center gap-3 w-full px-4 py-3 bg-red-50 hover:bg-red-100 text-red-700 font-bold rounded-xl transition-all text-sm">
                         <i class="fa-solid fa-cow w-4 text-center"></i> Ver ficha del animal
@@ -151,7 +151,9 @@
     @endif
 
     {{-- Datos del animal vendido (si es venta_animal) --}}
-    @if($ingreso->animal)
+    @if($ingreso->animal?->historical_reference)
+    <p class="rounded-xl bg-white p-4 text-gray-700">El movimiento conserva su referencia histórica. La ficha actual del animal está fuera de tus fincas asignadas.</p>
+    @elseif($ingreso->animal)
     <div class="glass-effect border-4 border-white/50 rounded-2xl shadow-xl p-6">
         <h2 class="text-xl font-bold text-gray-800 mb-5 flex items-center gap-3">
             <span class="w-9 h-9 bg-gradient-to-br from-red-600 to-red-800 rounded-xl flex items-center justify-center shadow">

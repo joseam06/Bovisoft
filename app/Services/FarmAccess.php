@@ -59,6 +59,34 @@ class FarmAccess
         });
     }
 
+    /** Shared read boundary for projections, search, reports and download consumers. */
+    public function module(User $actor, string $module): Builder
+    {
+        $class=WorkspaceModules::MODELS[$module]??throw new \InvalidArgumentException('Módulo no disponible.');
+        if($module==='fincas')return $this->farms($actor);
+        if($module==='perfil')return $class::where('user_id',$actor->id);
+        if(in_array($module,['ingresos','egresos'],true))return FinancialService::authorized($class,$actor);
+        if($module==='produccion')return $class::autorizadasPara($actor);
+        // Keep the established owner query shape and its performance.
+        if($actor->isOwner()){
+            $query=$class::where('user_id',$actor->id)->whereHas('finca',fn($q)=>$q->delUsuario($actor->id));
+            if($module==='salud')$query->whereHas('animal',fn($q)=>$q->where('user_id',$actor->id));
+            if(in_array($module,['actividades','reproduccion'],true))$query->withAuthorizedParents($actor->id);
+            return $query;
+        }
+        $query=$this->records($class::query(),$actor);$table=$query->getModel()->getTable();
+        foreach(match($module){'salud','reproduccion'=>['animal'=>true],'actividades'=>['animal'=>false,'potrero'=>false],default=>[]} as $relation=>$required){
+            $parent=$relation==='potrero'?'potreros':'animales';
+            $query->where(function($q)use($relation,$required,$parent,$table){
+                if(!$required)$q->whereNull($relation.'_id');
+                $method=$required?'whereHas':'orWhereHas';
+                $q->$method($relation,fn($p)=>$p->whereColumn($parent.'.user_id',$table.'.user_id'));
+            });
+        }
+        if($module==='reproduccion')$query->where(fn($q)=>$q->whereNull('padre_id')->orWhereHas('padre',fn($p)=>$p->whereColumn('animales.user_id',$table.'.user_id')));
+        return $query;
+    }
+
     /** Check references before invoking an owner-scoped domain service. */
     public function authorizeReferences(User $actor, Finca $farm, array $input, ?\Illuminate\Database\Eloquent\Model $record): array
     {
