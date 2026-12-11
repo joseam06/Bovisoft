@@ -46,7 +46,7 @@ export function animalPhotoUI(adapter){
         try{
             saved.link ||= crypto.randomUUID();
             saved.context ||= operationContext(navigator.onLine);
-            const outcome=await adapter.save(saved.row,remove?null:saved.file,{photo_uuid:saved.photo,operation_uuid:saved.upload,link_operation:saved.link,client_context:saved.context});
+            const outcome=await adapter.save(saved.row,remove?null:saved.file,{photo_uuid:saved.photo,operation_uuid:saved.upload,link_operation:saved.link,client_context:saved.context,protected_draft_id:root.querySelector('[data-animal-photo-form]')?.dataset.protectedDraft});
             saved.file=null;root.querySelectorAll('[data-photo-input]').forEach(n=>n.value='');
             if(outcome?.row)saved.row=outcome.row;saved.link=null;saved.context=null;
             feedback=outcome?.message||'Guardado en este dispositivo. Pendiente de sincronizar.';
@@ -77,6 +77,7 @@ export function animalPhotoUI(adapter){
     const clear=()=>{revision++;for(const value of urls)URL.revokeObjectURL(value);urls.clear();document.querySelectorAll('[data-animal-photo] img').forEach(n=>{n.removeAttribute('src');n.hidden=true;});document.querySelectorAll('[data-photo-dialog][open]').forEach(n=>n.close());};
     window.addEventListener('bovi:security',clear);window.addEventListener('bovi:pagehide',clear);window.addEventListener('pagehide',clear);
     window.addEventListener('bovi:access',clear);
-    function selection(form){const root=form.querySelector('[data-photo-embedded]');if(!root)return null;const saved=state(root);return saved.file||saved.remove?{file:saved.file,remove:saved.remove,keys:{photo_uuid:saved.photo,operation_uuid:saved.upload}}:null;}
-    refresh();return {refresh,clear,selection};
+    function selection(form){const root=form.closest('[data-animal-photo]')||form.querySelector('[data-photo-embedded]');if(!root)return null;const saved=state(root);return saved.file||saved.remove?{file:saved.file,remove:saved.remove,keys:{photo_uuid:saved.photo,operation_uuid:saved.upload}}:null;}
+    function restoreSelection(form,photo){const root=form.closest('[data-animal-photo]')||form.querySelector('[data-photo-embedded]');if(!root||!photo)return;const saved=state(root);saved.file=photo.file;saved.remove=photo.remove;saved.photo=photo.keys?.photo_uuid;saved.upload=photo.keys?.operation_uuid;saved.link=null;if(photo.file)show(root,photo.file);const submit=root.querySelector('[data-photo-save]');if(submit)submit.disabled=!photo.file;message(root,'Borrador recuperado. Revisa y confirma para guardar.');}
+    refresh();return {refresh,clear,selection,restoreSelection};
 }

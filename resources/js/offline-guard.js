@@ -154,6 +154,9 @@ export function identity(signal,fresh=false) {
 
 export async function logout() {
     const lockedUrl = '/dashboard';
+    const drafts={tasks:[]};window.dispatchEvent(new CustomEvent('bovi:flush-drafts',{detail:drafts}));
+    const results=await Promise.allSettled(drafts.tasks);
+    if(results.some(result=>result.status==='rejected')&&!confirm('No se pudo guardar un borrador en este dispositivo. Los registros ya guardados se conservan. ¿Cerrar sesión y descartar únicamente ese borrador sin guardar?'))return;
     await broadcastTransition(true);
     if (navigator.onLine) {
         try {

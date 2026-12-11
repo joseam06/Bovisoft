@@ -22,7 +22,9 @@ import {animalThumbnails} from './animal-thumbnails';
 import {sealPhoto,readPhoto,photoValues,validatePhotoReply} from './sync/photo-assets';
 import {validateReply,validateDelta} from './sync/protocol';
 import {operationContext} from './sync/operation-context';
-import {applyAccess,assetPolicy,quarantineCodec,resumeAuthorized} from './sync/collaboration';
+import {applyAccess,assetPolicy,quarantineCodec,resumeAuthorized,validateAccess,recoverArchives} from './sync/collaboration';
+import {accessFence} from './sync/access-fence';
+import {sealDraft,readDraft,captureFields} from './sync/form-drafts';
 
 if (document.getElementById('offline-indicator')) startWorkspace();
 
@@ -56,6 +58,82 @@ function startWorkspace() {
     let syncPromise,profileCheckedAt=0;
     let searchControl,bellRows;
     let projectionSource, projectionModel, projectionDay;
+    let accessBlocked=false,draftTimer,draftListTimer;
+    const formDrafts=new WeakMap(),volatileDrafts=new Map(),consumedDrafts=new Set();
+    const collaborative=()=>data?.profile?.account_role==='veterinario';
+    const accessReady=()=>!collaborative()||!accessBlocked&&accessFence(vault.accountId).allowed(vault.generation,data.access);
+    function draftScope(form){
+        if(form.method.toUpperCase()==='GET')return null;
+        if(form.closest('[data-online-sensitive],[data-account-security],[data-push-settings]'))return null;
+        const action=new URL(form.action,location.href),match=routeInfo(action.pathname)||action.pathname.match(/^\/(animales|potreros|produccion|salud|reproduccion)(?:\/([^/]+))?$/);
+        if(!match||form.querySelector('[name=password],[name=current_password]')||new FormData(form).get('_method')==='DELETE')return null;
+        const model=projected({...data}),lookup=(module,id)=>model[module]?.[id]||Object.values(model[module]||{}).find(row=>String(row.id)===String(id));
+        const module=match[1],row=module==='perfil'?Object.values(model.perfil)[0]:match[2]&&lookup(module,match[2]);
+        const farm=lookup('fincas',form.querySelector('[name=finca_id]')?.value);
+        const previous=formDrafts.get(form);return {module,record_uuid:row?.record_uuid||previous?.scope.record_uuid||crypto.randomUUID(),farm_uuid:row?.finca_uuid||farm?.record_uuid||null,kind:row?'edit':'create',path:location.pathname};
+    }
+    function captureDrafts(){
+        if(!key||!data||!collaborative())return;
+        for(const form of main.querySelectorAll('form')){
+            const photo=photoUI.selection(form);if(!dirtyForms.has(form)&&!photo)continue;
+            const scope=draftScope(form);if(!scope)continue;
+            const old=formDrafts.get(form),entry={id:old?.id||crypto.randomUUID(),accountId:vault.accountId,generation:vault.generation,scope,fields:captureFields(form),photo};
+            formDrafts.set(form,entry);volatileDrafts.set(entry.id,entry);
+            form.dataset.protectedDraft=entry.id;
+        }
+    }
+    async function saveDrafts(){
+        if(!key||!data||!collaborative())return;
+        const expected={...actor(),generation:vault.generation},encryptionKey=key;
+        for(const entry of [...volatileDrafts.values()]){
+            if(consumedDrafts.has(entry.id)){volatileDrafts.delete(entry.id);continue;}
+            if(entry.accountId!==expected.accountId||entry.generation!==expected.generation)continue;
+            const payload=await sealDraft(encryptionKey,expected,entry.id,entry.scope,entry.fields,entry.photo);await assertActor(expected);
+            if(consumedDrafts.has(entry.id))continue;
+            await (await workspaceStore()).protectedDraft(expected,entry.id,payload);
+            if(consumedDrafts.has(entry.id))await (await workspaceStore()).protectedDraft(expected,entry.id,null,true);
+            if(volatileDrafts.get(entry.id)===entry)volatileDrafts.delete(entry.id);
+        }
+        refreshDraftControls();
+    }
+    function shieldAccess(message='Tus permisos están actualizándose. Los cambios pendientes se conservan protegidos.'){
+        accessBlocked=true;photoUI.clear();thumbnails.clear();searchControl?.clear();clearDashboardMap(main);bellRows=null;hydrateBell([]);
+        main.replaceChildren();const p=document.createElement('p');p.className='glass-effect rounded-xl p-6 text-gray-900';p.textContent=message;main.append(p);error(message);
+    }
+    function beginAccess(delta){
+        validateAccess(delta,vault.accountId);captureDrafts();let nonce;
+        try{nonce=accessFence(vault.accountId).block(vault.generation,delta.access);}
+        finally{shieldAccess();channel?.postMessage({type:'access-blocked',accountId:vault.accountId,generation:vault.generation});}
+        return nonce;
+    }
+    async function releaseAccess(nonce){
+        const current=await (await workspaceStore()).workspace(vault.accountId);
+        if(current.revision!==vault.revision)throw new Error('Otra pestaña actualizó los permisos.');
+        accessFence(vault.accountId).release(vault.generation,data.access,nonce);accessBlocked=false;active=true;
+    }
+    function canReadDraft(scope){return scope.module==='perfil'||scope.module!=='fincas'&&(!scope.farm_uuid&&scope.kind==='create'||data.access?.farms.includes(scope.farm_uuid))&&(scope.kind==='create'||!!data.base[scope.module]?.[scope.record_uuid]);}
+    function refreshDraftControls(){
+        clearTimeout(draftListTimer);if(!collaborative()||!key||!accessReady())return;
+        draftListTimer=setTimeout(async()=>{try{
+            const expected={...actor(),generation:vault.generation},list=await (await workspaceStore()).protectedDraft(expected);await assertActor(expected);if(!accessReady())return;
+            $('offline-changes')?.querySelector('[data-draft-list]')?.remove();const allowed=list.filter(row=>canReadDraft(row.scope));if(!allowed.length)return;
+            const box=document.createElement('section');box.dataset.draftList='true';box.className='bg-white p-4 rounded-xl text-gray-900';const title=document.createElement('h3');title.textContent='Borradores guardados en este dispositivo';title.className='font-bold';box.append(title);
+            for(const row of allowed){const b=document.createElement('button');b.type='button';b.dataset.restoreDraft=row.id;b.className='block py-3 text-red-800 underline font-bold';b.textContent='Revisar borrador de '+row.scope.module;box.append(b);}
+            $('offline-changes')?.append(box);feedback();
+        }catch{/* A session transition must never expose a previous account's drafts. */}},100);
+    }
+    async function restoreDraft(id){
+        await assertAccount();if(!accessReady())throw new Error('Actualiza los permisos antes de abrir el borrador.');
+        const expected={...actor(),generation:vault.generation},payload=await (await workspaceStore()).protectedDraft(expected,id);
+        if(!payload||!canReadDraft(payload.scope))throw new Error('El acceso a este borrador no está disponible. Se conserva cifrado.');
+        const draft=await readDraft(key,expected,id,payload);await assertAccount();if(!accessReady()||!canReadDraft(draft.scope))throw new Error('El acceso cambió.');
+        const existing=findRecord(draft.scope.module,draft.scope.record_uuid);
+        if(draft.scope.kind==='create'&&existing){navigate(recordPath(draft.scope.module,existing.id||existing.record_uuid));notice('Este registro ya está guardado o en la cola. No se creó otra copia.');return;}
+        navigate(draft.scope.path);const form=main.querySelector('form[data-animal-photo-form]')&&draft.photo&&!draft.fields.length?main.querySelector('form[data-animal-photo-form]'):[...main.querySelectorAll('form')].find(f=>new FormData(f).get('_method')!=='DELETE');
+        if(!form)throw new Error('Abre el formulario con conexión para recuperar este borrador.');
+        for(const [name,value]of draft.fields){const controls=[...form.elements].filter(n=>n.name===name);for(const node of controls){if(['checkbox','radio'].includes(node.type))node.checked=draft.fields.some(([key,v])=>key===name&&v===node.value);else node.value=value;}}
+        photoUI.restoreSelection(form,draft.photo);form.dataset.protectedDraft=id;dirtyForms.add(form);formDrafts.set(form,{id,scope:draft.scope});notice('Borrador recuperado. Revisa sus valores y confirma para guardar.');
+    }
     const photoUI=animalPhotoUI({load:loadAnimalPhoto,save:saveAnimalPhoto});
     const thumbnails=animalThumbnails(loadAnimalPhoto);
     const photoMeta=(row,photo,kind)=>({accountId:vault.accountId,generation:vault.generation,animal:row.record_uuid,photo,kind});
@@ -68,10 +146,11 @@ function startWorkspace() {
         await assertActor(expected);
     }
     async function localPhoto(row,kind){
+        if(!accessReady())throw new Error('El acceso a la fotografía está bloqueado.');
         const expected={...actor(),generation:vault.generation};
         const payload=await (await workspaceStore()).animalPhotoAsset(expected,row.photo_uuid+':'+kind);
         if(!payload)return null;
-        const bytes=await readPhoto(payload,key,photoMeta(row,row.photo_uuid,kind));await assertActor(expected);
+        const bytes=await readPhoto(payload,key,photoMeta(row,row.photo_uuid,kind));await assertActor(expected);if(!accessReady())throw new Error('Los permisos cambiaron durante la lectura.');
         return new Blob([bytes],{type:/^image\/(jpeg|png|webp|gif)$/.test(payload.mime)?payload.mime:'image/jpeg'});
     }
     async function loadAnimalPhoto(row,kind){
@@ -86,6 +165,7 @@ function startWorkspace() {
         const response=await fetch(`/animales/${row.record_uuid}/fotografias/${row.photo_uuid}/${kind}`,{cache:'no-store',headers:{Accept:'image/jpeg'}});
         if(!response.ok)throw new Error('La fotografía no está disponible o ya no tienes acceso a ella.');
         const blob=await response.blob();if(blob.type!=='image/jpeg'||blob.size>5*1024*1024)throw new Error('La respuesta no contiene una fotografía válida.');
+        if(expected&&!accessReady())throw new Error('Los permisos cambiaron durante la lectura.');
         if(expected){await assertActor(expected);try{await persistPhoto(row,row.photo_uuid,kind,blob);}catch(failure){if(failure.code!=='BOVI_PHOTO_QUOTA')throw failure;notice('La fotografía se puede ver con Internet, pero no hay espacio para guardarla sin conexión.');}}
         return blob;
     }
@@ -104,6 +184,7 @@ function startWorkspace() {
             if(file)await persistPhoto(row,photo,'source',file);
             const delivery={immediate:connected(),photo_upload:file?{...keys}:null};
             const uuid=await queueValues('animales',row,photoValues(row,photo),delivery);
+            if(keys.protected_draft_id){consumedDrafts.add(keys.protected_draft_id);await (await workspaceStore()).protectedDraft({...actor(),generation:vault.generation},keys.protected_draft_id,null,true);volatileDrafts.delete(keys.protected_draft_id);}
             let result='pending';
             try{if(delivery.immediate)result=await confirmInteractive(delivery.operationId);}
             finally{interactiveWrites.delete(delivery.operationId);renderControls();}
@@ -220,6 +301,7 @@ function startWorkspace() {
         return result.views;
     }
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
+        volatileDrafts.clear();clearTimeout(draftTimer);clearTimeout(draftListTimer);
         photoUI.clear();
         thumbnails.clear();
         clearDashboardMap(main);
@@ -239,6 +321,7 @@ function startWorkspace() {
             lock('La sesión cambió. Los pendientes de la cuenta anterior se conservan.');
             throw new Error('Inicia sesión con la cuenta original para recuperar sus pendientes.');
         }
+        if(!accessReady())throw syncError('BOVI_ACCESS_BLOCKED','Actualiza los permisos con conexión. Los pendientes siguen protegidos.');
     }
     const actor = () => ({accountId:vault?.accountId,epoch});
     async function assertActor(expected) {
@@ -253,10 +336,13 @@ function startWorkspace() {
         const reusable=data&&key&&vault?.revision===stored.revision&&vault?.generation===stored.generation&&vault?.accountId===stored.accountId&&epoch===security.epoch;
         const decoded = reusable?data:await readVault(stored);
         const changedAccess=data?.access&&JSON.stringify(data.access)!==JSON.stringify(decoded.access);
+        if(changedAccess)captureDrafts();
         const now = await (await workspaceStore()).security();
         if (now.accountId !== stored.accountId || now.epoch !== security.epoch || now.pendingLogout) return false;
         for(const module of Object.keys(modules))decoded.base[module] ||= {};
         vault = stored; data = decoded; key = stored.automaticKey; epoch = now.epoch; active = true;
+        accessBlocked=collaborative()&&!accessFence(vault.accountId).allowed(vault.generation,data.access);
+        if(accessBlocked){active=false;shieldAccess();}
         if(changedAccess){localView=true;window.dispatchEvent(new Event('bovi:access'));searchControl?.clear();clearDashboardMap(main);}
         if($('btn-campanita'))$('btn-campanita').disabled=false;
         applyProfile(data.profile);
@@ -289,6 +375,7 @@ function startWorkspace() {
         }
     }
     function projected(source = data) {
+        if(source===data&&!accessReady())return Object.fromEntries(Object.keys(modules).map(m=>[m,{}]));
         const day=localDate();
         if(source===data&&projectionSource===source&&projectionDay===day)return projectionModel;
         const result = structuredClone(source.base);
@@ -647,6 +734,7 @@ function startWorkspace() {
         window.dispatchEvent(new Event('bovi:profile-ready'));
     }
     async function queueValues(module,row,values,delivery={}) {
+        if(!accessReady())throw new Error('Actualiza tus permisos antes de guardar. El borrador se conserva.');
         if(module==='fincas'&&data.profile.account_role==='veterinario')throw new Error('Solo el propietario puede crear o configurar fincas.');
         const uuid=row?.record_uuid||delivery.recordUuid||crypto.randomUUID();
         const operationId=crypto.randomUUID(),photoOperation=!row&&delivery.photo_upload?crypto.randomUUID():null,client_context=operationContext(connected());
@@ -736,13 +824,14 @@ function startWorkspace() {
         if(prior&&(data.queue.some(op=>op.operation_uuid===prior.operationId)||data.base[module][prior.uuid])){
             interactiveWrites.add(prior.operationId);await finishWrite(module,prior.uuid,{...prior,immediate:connected()},origin);return;
         }
-        const delivery={immediate:connected()},photo=module==='animales'&&photoUI.selection(form);
+        const recovered=formDrafts.get(form),delivery={immediate:connected(),...(!row&&recovered?{recordUuid:recovered.scope.record_uuid}:{})},photo=module==='animales'&&photoUI.selection(form);
         if(photo?.file){
-            delivery.recordUuid=row?.record_uuid||crypto.randomUUID();
+            delivery.recordUuid=row?.record_uuid||delivery.recordUuid||crypto.randomUUID();
             await persistPhoto({record_uuid:delivery.recordUuid,finca_uuid:values.finca_uuid},photo.keys.photo_uuid,'source',photo.file);
             delivery.photo_upload=photo.keys;if(row)values.photo_uuid=photo.keys.photo_uuid;
         }else if(photo?.remove)values.photo_uuid=null;
         const uuid=await queueValues(module,row,values,delivery);
+        if(recovered){consumedDrafts.add(recovered.id);await (await workspaceStore()).protectedDraft({...actor(),generation:vault.generation},recovered.id,null,true);formDrafts.delete(form);volatileDrafts.delete(recovered.id);}
         submittedForms.set(form,{...delivery,uuid});
         await finishWrite(module,uuid,delivery,origin);
     }
@@ -755,6 +844,7 @@ function startWorkspace() {
         return coordinate('bovisoft-workspace-edit', async () => {
           for(let attempt=0;attempt<8;attempt++) {
             await assertActor(expected);
+            if(!guard?.allowBlocked&&!accessReady())throw syncError('BOVI_ACCESS_BLOCKED','Los permisos están actualizándose. Tus cambios se conservan.');
             const current = await (await workspaceStore()).workspace(expected.accountId);
             const encryptionKey=current.automaticKey;
             const reusable=data&&key&&vault?.accountId===current.accountId&&vault?.generation===current.generation&&vault?.revision===current.revision&&epoch===expected.epoch;
@@ -764,6 +854,7 @@ function startWorkspace() {
             const result = await callback(working);
             if(result===unchanged){await assertActor(expected);if(!reusable){data=working;vault=current;key=encryptionKey;}return false;}
             const saved = await seal(working, encryptionKey, {...current,...metadata,...assetPolicy(working)});
+            if(!guard?.allowBlocked&&!accessReady())throw syncError('BOVI_ACCESS_BLOCKED','El acceso cambió durante el guardado.');
             try { await (await workspaceStore()).commitWorkspace(saved, expected.epoch, current.revision, guard?.lease); }
             catch(failure){if(failure.code==='BOVI_REVISION_CHANGED')continue;throw failure;}
             await assertActor(expected);
@@ -861,6 +952,7 @@ function startWorkspace() {
             if (security.accountId !== accountId || security.pendingLogout) return;
             const initial = await (await workspaceStore()).workspace(accountId);
             const previous = initial && await readVault(initial);
+            const generation=initial?.generation||crypto.randomUUID();
             const response = await fetch('/offline/asset-manifest',{cache:'no-store',headers:{Accept:'application/json'}});
             if (!response.ok) throw new Error('No se pudo guardar la interfaz. Se reintentará automáticamente.');
             const manifest = await response.json();
@@ -900,21 +992,34 @@ function startWorkspace() {
             let delta;
             do { delta = await api('/changes?cursor='+encodeURIComponent(working.cursor));
                 if (String(delta.account_id) !== accountId) throw new Error('La cuenta cambió.');
-                if(delta.reset_required)throw Object.assign(new Error('Las asignaciones cambiaron durante la descarga. Reintentaremos con los permisos actuales.'),{status:409});
+                if(delta.reset_required){if(collaborative())beginAccess(delta);throw Object.assign(new Error('Las asignaciones cambiaron durante la descarga. Reintentaremos con los permisos actuales.'),{status:409});}
+                if(profile.account_role==='veterinario')await applyAccess(working,delta,accountId,initial?quarantineCodec(initial.automaticKey,accountId,generation):{seal:()=>{throw new Error('Falta la clave anterior.');}});
                 applyDelta(working,delta);
             } while (delta.has_more);
             const confirmed = await (await workspaceStore()).security();
             if (confirmed.epoch !== security.epoch || confirmed.accountId !== accountId || confirmed.pendingLogout) return;
-            const meta = {accountId,generation:initial?.generation || crypto.randomUUID(),preparedAt:Date.now(),serverOffset:0,shellVersion:manifest.version};
+            const meta = {accountId,generation,preparedAt:Date.now(),serverOffset:0,shellVersion:manifest.version};
             working.accessReset=false;Object.assign(meta,assetPolicy(working));
+            let downloadNonce;
+            if(profile.account_role==='veterinario'){
+                if(collaborative()){captureDrafts();await saveDrafts();}
+                downloadNonce=accessFence(accountId).block(generation,working.access);accessBlocked=true;
+                meta.collaborative=true;
+            }
             const saved = initial ? await seal(working,initial.automaticKey,{...initial,...meta}) : (await createAutomaticVault(working,meta)).envelope;
             await (await workspaceStore()).commitWorkspace(saved,security.epoch,initial?.revision || null);
             pendingDownload=null;
             await restore();
+            if(downloadNonce){await releaseAccess(downloadNonce);localView=true;renderRoute(true);}
             await cacheCurrentPage();
             if (shell) renderRoute(true);
             navigator.storage?.persist?.().catch(()=>{});
         } catch (failure) {
+            if(collaborative()&&(failure.status===409||accessBlocked)){
+                if(!accessBlocked&&data.access){try{beginAccess({account_id:vault.accountId,access:data.access,valid:data.accessValid});}catch{shieldAccess();}}
+                shieldAccess('No se pudo confirmar el acceso actualizado. Reconecta y revisa el espacio disponible; los pendientes anteriores siguen protegidos.');
+                saveDrafts().catch(()=>{});
+            }
             if(failure.code==='BOVI_SNAPSHOT_INVALID'||failure instanceof SyntaxError||[400,401,403,404,409,410,422].includes(failure.status))pendingDownload=null;
             if (!navigator.onLine || failure instanceof TypeError) connectionLost = true;
             if(connected())error('No se pudo completar la actualización offline. La copia anterior y los pendientes se conservan. '+(failure.message||''));
@@ -927,6 +1032,7 @@ function startWorkspace() {
     }
     function renderControls() {
         indicator();
+        if(!accessReady()){feedback();return;}
         if(data&&key)window.dispatchEvent(new Event('bovi:search-refresh'));
         const model=data&&(data.base?.perfil||data.references.alert_rules)?projected():null;
         if(data?.base?.perfil){const profile=Object.values(model.perfil)[0];if(profile)applyProfile({...data.profile,name:profile.name});}
@@ -944,10 +1050,19 @@ function startWorkspace() {
             }).join('');
             queueSignature = signature;
         }
+        if(collaborative()&&Object.keys(data.quarantinedArchives||{}).length&&!$('offline-changes').querySelector('[data-recover-archives]')){const b=document.createElement('button');b.type='button';b.dataset.recoverArchives='true';b.className='bg-white text-red-800 rounded-xl p-4 font-bold underline';b.textContent='Recuperar comparaciones con acceso disponible';$('offline-changes').append(b);}
+        const archive=JSON.stringify(data.archive||[]);
+        if(archiveSignature!==archive||!$('offline-changes').querySelector('[data-comparison-history]')){
+            $('offline-changes').querySelector('[data-comparison-history]')?.remove();
+            if(data.archive?.length){const box=document.createElement('details');box.dataset.comparisonHistory='true';box.className='bg-white text-gray-800 rounded-xl p-4';box.innerHTML='<summary class="cursor-pointer font-bold">Comparaciones conservadas</summary>'+data.archive.map(entry=>`<article class="mt-4"><p class="font-semibold">Decisión: ${esc(entry.decision)}</p><div class="grid gap-4 sm:grid-cols-2"><div><h3 class="font-bold">Tus cambios</h3>${comparison(entry.draft)}</div><div><h3 class="font-bold">Servidor al revisar</h3>${comparison(entry.remote)}</div></div></article>`).join('');$('offline-changes').append(box);}
+            archiveSignature=archive;
+        }
         feedback();
+        refreshDraftControls();
     }
     function navigate(path) { localView = true; path = canonicalPath(path); history.pushState({}, '', path); editing = null; renderRoute(true); window.scrollTo(0,0); }
     function renderRoute(force) {
+        if(!accessReady()){shieldAccess();return;}
         if (!data || !key || !active || !localView && !shell) return;
         if(data.schema<4&&/^\/(potreros|produccion|salud|finanzas|perfil|alertas|reportes)/.test(location.pathname)){error('La ampliación de la copia local aún no terminó. Se completará automáticamente al reconectar.');return;}
         const nested=location.pathname.match(/^\/fincas\/([^/]+)\/potreros$/);
@@ -957,6 +1072,7 @@ function startWorkspace() {
             const [,module,id,edit]=match, model=projected();
             const row=module==='perfil'?Object.values(model.perfil)[0]:id&&id!=='create'?findRecord(module,id):null;
             let kind=!id?'index':id==='create'?'create':edit?'edit':'show';
+            if(module==='fincas'&&collaborative()&&['create','edit'].includes(kind)){notice('Solo el propietario puede crear o configurar fincas.');history.replaceState({},'','/fincas');return renderRoute(true);}
             if(historyRoute)kind='por_animal';
             if(module==='salud'&&['preventivo','clinico','reproductivo','seguimiento'].includes(id))kind=id;
             if (['show','edit'].includes(kind)&&(!row||row.deleted)) {
@@ -1092,10 +1208,11 @@ function startWorkspace() {
     }
     async function performSync() {
         if (syncing || preparing || !key || !data || !connected()) return;
+        if(!accessReady()){await automaticDownload();return;}
         if(data.schema<4){await automaticDownload();if(data?.schema<4||!data||!key)return;}
         syncing = true;
         const run=actor();let leader,busy=false,needsSnapshot=false;
-        const change=(callback,revision=null)=>mutate(callback,{},revision,{actor:run,lease:leader.token});
+        const change=(callback,revision=null,allowBlocked=false)=>mutate(callback,{},revision,{actor:run,lease:leader.token,allowBlocked});
         try {
             await coordinate('bovisoft-workspace-sync', async () => {
                 await assertActor(run);
@@ -1117,10 +1234,13 @@ function startWorkspace() {
                     if(!data.cursor){needsSnapshot=true;return;}
                     const accessDelta=await leader.request(signal=>api('/changes?cursor='+encodeURIComponent(data.cursor),null,false,signal));
                     if(!accessDelta.reset_required)validateDelta(accessDelta,run.accountId);
+                    const barrier=accessDelta.reset_required||JSON.stringify(data.access)!==JSON.stringify(accessDelta.access)||Object.entries(data.base).some(([m,rows])=>Object.keys(rows).some(id=>!accessDelta.valid[m]?.includes(id)));
+                    const nonce=barrier?beginAccess(accessDelta):null;if(barrier)await saveDrafts();
                     await change(async working=>{
                         await applyAccess(working,accessDelta,run.accountId,quarantineCodec(key,run.accountId,vault.generation));
                         if(accessDelta.reset_required){working.cursor=null;working.accessReset=true;}else applyDelta(working,accessDelta,run.accountId);
-                    });
+                    },null,true);
+                    if(nonce&&!accessDelta.reset_required){await releaseAccess(nonce);localView=true;renderRoute(true);}
                     if(accessDelta.reset_required){needsSnapshot=true;localView=true;window.dispatchEvent(new Event('bovi:access'));renderRoute(true);error('Tus asignaciones cambiaron. Se retiraron los datos no autorizados; el catálogo se está actualizando y puede estar incompleto. Los pendientes se conservan.');return;}
                 }
                 const device=data.deviceUuid;
@@ -1169,15 +1289,19 @@ function startWorkspace() {
                     delta=await leader.request(signal=>api('/changes?cursor='+encodeURIComponent(cursor),null,false,signal));
                     await assertActor(run);
                     if(data.profile.account_role==='veterinario'&&delta.reset_required){
-                        await change(async working=>{await applyAccess(working,delta,run.accountId,quarantineCodec(key,run.accountId,vault.generation));working.cursor=null;working.accessReset=true;});
+                        beginAccess(delta);await saveDrafts();
+                        await change(async working=>{await applyAccess(working,delta,run.accountId,quarantineCodec(key,run.accountId,vault.generation));working.cursor=null;working.accessReset=true;},null,true);
                         needsSnapshot=true;localView=true;window.dispatchEvent(new Event('bovi:access'));renderRoute(true);return;
                     }
                     let idle=false;
+                    let pullNonce=null;
+                    if(collaborative()&&(JSON.stringify(data.access)!==JSON.stringify(delta.access)||Object.entries(data.base).some(([m,rows])=>Object.keys(rows).some(id=>!delta.valid[m]?.includes(id))))){pullNonce=beginAccess(delta);await saveDrafts();}
                     const applied=await change(async working=>{
                         if(sameDownloadState(working,delta,run.accountId,profileMetadata(delta))&&working.lastSync&&Date.now()+vault.serverOffset-working.lastSync<60000){idle=true;return unchanged;}
                         if(working.profile.account_role==='veterinario')await applyAccess(working,delta,run.accountId,quarantineCodec(key,run.accountId,vault.generation));
                         applyDelta(working,delta,run.accountId);if(!delta.has_more)working.lastSync=Date.now()+vault.serverOffset;return true;
-                    },revision);
+                    },revision,!!pullNonce);
+                    if(pullNonce&&applied){await releaseAccess(pullNonce);localView=true;renderRoute(true);}
                     if(!applied&&!idle){delta={has_more:true};continue;}
                     if(profileMetadata(delta))profileCheckedAt=Date.now();
                     if(interactiveWrites.size)continue;
@@ -1222,7 +1346,9 @@ function startWorkspace() {
             if(needsSnapshot&&current&&key)await automaticDownload();
         }
     }
-    document.addEventListener('input',event=>{ if(event.target.form) dirtyForms.add(event.target.form); });
+    document.addEventListener('input',event=>{if(event.target.form){dirtyForms.add(event.target.form);if(collaborative()&&accessReady()){captureDrafts();clearTimeout(draftTimer);draftTimer=setTimeout(()=>saveDrafts().catch(f=>error('No se pudo guardar el borrador: '+f.message)),500);}}});
+    document.addEventListener('change',event=>{if(event.target.matches('[data-photo-input]')&&collaborative()&&accessReady())setTimeout(()=>{captureDrafts();saveDrafts().catch(f=>error('No se pudo guardar el borrador de fotografía: '+f.message));},0);});
+    window.addEventListener('bovi:flush-drafts',event=>{if(collaborative()&&key){captureDrafts();event.detail.tasks.push(saveDrafts());}});
     document.addEventListener('submit',event=>{
         const form = event.target, action = new URL(form.action,location.href);
         if(form.method.toUpperCase()==='GET'){
@@ -1252,6 +1378,8 @@ function startWorkspace() {
     },true);
     document.addEventListener('click',event=>{
         const target = event.target.closest('a,button'); if(!target) return;
+        if(target.dataset.recoverArchives){event.preventDefault();if(!accessReady()||data.accessReset){error('Completa la actualización de permisos antes de recuperar comparaciones.');return;}mutate(async working=>{const count=await recoverArchives(working,quarantineCodec(key,vault.accountId,vault.generation));notice(count?'Se recuperaron '+count+' comparaciones autorizadas.':'No hay comparaciones con acceso disponible. Se conservan cifradas.');}).catch(f=>error(f.message));return;}
+        if(target.dataset.restoreDraft){event.preventDefault();restoreDraft(target.dataset.restoreDraft).catch(f=>error(f.message));return;}
         if(target.dataset.resumeAuthorized){event.preventDefault();if(!connected()){error('Reconecta para comprobar el acceso antes de reanudar.');return;}sync().then(()=>mutate(async working=>{const count=await resumeAuthorized(working,quarantineCodec(key,vault.accountId,vault.generation));notice(count?'Se reanudaron '+count+' cambios con acceso disponible.':'El acceso o el registro todavía no están disponibles. Los originales se conservan cifrados.');})).then(()=>schedule(0)).catch(f=>error(f.message));return;}
         if(target.closest('[data-online-sensitive]')&&!connected()){event.preventDefault();event.stopImmediatePropagation();notice('Esta acción de seguridad requiere Internet. Puedes seguir consultando tu perfil y editar el nombre.');return;}
         if(target.dataset.reportKind&&key&&(!connected()||localView)){event.preventDefault();event.stopImmediatePropagation();hydrateReports(main,projected(),navigate);target.onclick?.(event);return;}
@@ -1296,8 +1424,10 @@ function startWorkspace() {
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&key)assertAccount().then(()=>schedule(0)).catch(f=>error(f.message));});
     channel?.addEventListener('message',async event=>{
         if(!key||event.data.accountId!==vault.accountId)return;
-        try{await assertAccount();await restore();renderControls();if(location.pathname==='/dashboard')hydrateCollection('/dashboard');else if(localView)renderRoute(false);}catch{lock();}
+        if(event.data.type==='access-blocked'){captureDrafts();shieldAccess();saveDrafts().catch(f=>error('No se pudo guardar el borrador antes de bloquear: '+f.message));return;}
+        try{await assertActor(actor());if(!accessReady()){captureDrafts();shieldAccess();await saveDrafts();}await restore();if(!accessReady())return;renderControls();if(location.pathname==='/dashboard')hydrateCollection('/dashboard');else if(localView)renderRoute(false);}catch(f){if(f.code==='BOVI_RUN_SUPERSEDED')lock();else shieldAccess();}
     });
+    window.addEventListener('storage',event=>{if(key&&collaborative()&&event.key==='bovisoft-access-fence:'+vault.accountId){if(!accessReady()){captureDrafts();shieldAccess();saveDrafts().catch(f=>error('No se pudo guardar el borrador: '+f.message));}restore().then(()=>{if(accessReady()){renderControls();localView=true;renderRoute(true);}}).catch(()=>shieldAccess());}});
     async function boot() {
         if(bootPromise&&muted)return bootPromise;
         muted=true;
@@ -1306,7 +1436,8 @@ function startWorkspace() {
             if(navigator.onLine){try{session=await identity();profileCheckedAt=Date.now();connectionLost=false;}catch{connectionLost=true;}}
             const restored=await restore();
             if(restored&&data.profile.account_role==='veterinario'&&connected()&&!session?.workspace_enabled){lock('El acceso offline veterinario todavía no está habilitado. Los pendientes anteriores se conservan.');return;}
-            if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload||data.accessReset))await automaticDownload();
+            if(restored&&connected()&&session?.workspace_enabled&&(data.schema<6||pendingDownload||data.accessReset||!accessReady()))await automaticDownload();
+            if(restored&&!accessReady()){shieldAccess();schedule(5000);return;}
             if(restored&&connected()&&session?.workspace_enabled){
                 const profile=await accountProfile();
                 if(!data.views?.perfil?.edit?.includes('profile-page')){const views=await nativeViews();await mutate(working=>{working.views=views;working.profile=profile;});}

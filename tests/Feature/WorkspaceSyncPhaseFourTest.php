@@ -42,8 +42,15 @@ class WorkspaceSyncPhaseFourTest extends FincasTestCase
         $this->send($b, $denied)->assertJsonPath('status', 404)->assertJsonPath('account_id', $b->id)
             ->assertJsonMissingPath('record')->assertJsonMissingPath('current');
         $snapshot = $this->actingAs($b)->postJson('/api/offline/v1/workspace/snapshots')->assertOk()->json();
-        $this->getJson('/api/offline/v1/workspace/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()
-            ->assertJsonPath('valid.fincas', [])->assertJsonPath('valid.animales', [])->assertJsonPath('changes', []);
+        $changes = $this->getJson('/api/offline/v1/workspace/changes?cursor='.urlencode($snapshot['cursor']))->assertOk()
+            ->assertJsonPath('valid.fincas', [])->assertJsonPath('valid.animales', [])->json('changes');
+        // The initial private profile is now published lazily. It must never
+        // contain another account's farm, profile or receipt.
+        foreach ($changes as $change) {
+            $this->assertSame('perfil', $change['module']);
+            $this->assertSame(\App\Models\WorkspaceProfile::where('user_id', $b->id)->sole()->client_uuid, $change['record']['record_uuid']);
+            $this->assertSame($b->name, $change['record']['name']);
+        }
         $this->assertSame(1, Finca::sole()->version);
         $this->assertNotSoftDeleted('fincas', ['client_uuid' => $operation['record_uuid']]);
     }

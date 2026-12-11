@@ -24,18 +24,17 @@ class OfflineReadController extends Controller
     public function session(Request $request)
     {
         $recordsAllowed=$request->user()?->canAccessRecords()??false;
-        // The existing download contract is owner-scoped. Do not project an
-        // empty personal snapshot over shared SSR views before phase 9 adapts
-        // membership revisions, downloads and revocation of pending operations.
-        $workspaceAllowed=$recordsAllowed && $request->user()->isOwner();
+        // Release gate remains off by default until the collaborative client
+        // has passed its security scenarios. The legacy milk API stays owner-only.
+        $workspaceAllowed=$recordsAllowed && ($request->user()->isOwner()||$request->user()->isVeterinarian()&&config('offline.workspace.collaborative_client'));
         return response()->json([
             'account_id' => $request->user()?->id,
             'profile' => $request->user() ? ['name' => $request->user()->name, 'photo_url' => $request->user()->foto_url]+$request->user()->accountStatus() : null,
             'csrf_token' => csrf_token(),
             'server_time' => now()->getTimestampMs(),
             'workspace_enabled' => (bool) config('offline.workspace.enabled') && $workspaceAllowed,
-            'production_enabled' => (bool) config('offline.production.enabled') && $workspaceAllowed,
-            'fincas' => $recordsAllowed ? Finca::delUsuario($request->user()->id)->orderBy('nombre')->get(['id', 'nombre', 'activa']) : [],
+            'production_enabled' => (bool) config('offline.production.enabled') && $recordsAllowed && $request->user()->isOwner(),
+            'fincas' => $recordsAllowed ? app(\App\Services\FarmAccess::class)->farms($request->user())->orderBy('nombre')->get(['id', 'nombre', 'activa']) : [],
         ])->header('Cache-Control', 'no-store, private');
     }
 

@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'workspace' => ['enabled' => env('OFFLINE_WORKSPACE_ENABLED', false)],
+    'workspace' => ['enabled' => env('OFFLINE_WORKSPACE_ENABLED', false),'collaborative_client'=>env('OFFLINE_COLLABORATIVE_CLIENT',false)],
     'production' => [
         'enabled' => env('OFFLINE_PRODUCTION_SYNC_ENABLED', false),
         'history_days' => 90,

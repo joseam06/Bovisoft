@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {modules,prepareOperation,nextOperation} from '../../resources/js/sync/protocol.js';
-import {applyAccess,assetPolicy,quarantineCodec,resumeAuthorized} from '../../resources/js/sync/collaboration.js';
+import {applyAccess,assetPolicy,quarantineCodec,resumeAuthorized,recoverArchives} from '../../resources/js/sync/collaboration.js';
 import {assembleSnapshot} from '../../resources/js/sync/snapshot.js';
 import {sameDownloadState} from '../../resources/js/sync/idle-delta.js';
 const id=n=>`${String(n).padStart(8,'0')}-1111-4111-8111-111111111111`;
@@ -35,4 +35,13 @@ test('chunk assembly preserves the multiple-owner access manifest, without chang
 test('an access-only revision is never discarded as an idle incremental response',()=>{
  const d={...delta(),cursor:'opaque',has_more:false,changes:[],references:{potreros:[],tipos:{},razas:{}}};const s={base:Object.fromEntries(Object.entries(d.valid).map(([module,ids])=>[module,Object.fromEntries(ids.map(id=>[id,{}]))])),references:d.references,access:structuredClone(d.access)};
  assert.equal(sameDownloadState(s,d,7),true);d.access.revision++;assert.equal(sameDownloadState(s,d,7),false);
+});
+
+test('archived comparisons return only after every original operation is authorized',async()=>{
+ const c=await codec(),s=state();s.archive=[{operations:[queue()],draft:{nombre:'Privado'},remote:null,decision:'remote'}];
+ await applyAccess(s,delta(),7,c);assert.equal(await recoverArchives(s,c),0);assert.equal(s.archive.length,0);
+ const d=delta();d.access={...d.access,revision:3,farms:[farm,other]};d.valid.fincas=[farm,other];await applyAccess(s,d,7,c);
+ s.accessReset=true;assert.equal(await recoverArchives(s,c),0);s.accessReset=false;
+ assert.equal(await recoverArchives(s,c),1);assert.equal(s.archive[0].draft.nombre,'Privado');assert.equal(Object.keys(s.quarantinedArchives).length,0);
+ assert.equal(await recoverArchives(s,c),0);
 });

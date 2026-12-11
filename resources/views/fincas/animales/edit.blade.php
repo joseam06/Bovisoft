@@ -30,7 +30,7 @@
             @method('PUT')
             <input type="hidden" name="base_version" value="{{ old('base_version', $animal->version) }}">
 
-            @if(($offlineTemplate ?? false) || auth()->user()?->isOwner())
+            @if(($offlineTemplate ?? false) || auth()->user()?->isOwner() || config('offline.workspace.collaborative_client'))
                 @include('fincas.animales.photo', ['embedded'=>true])
             @else
                 <p class="text-sm text-gray-700 mb-6">Puedes cambiar la fotografía desde la ficha del animal.</p>

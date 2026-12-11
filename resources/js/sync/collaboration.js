@@ -68,5 +68,14 @@ export function assetPolicy(working){
     if(!working.access)return {};
     const animals=new Set(Object.keys(working.base.animales||{}));
     for(const op of working.queue)if(op.module==='animales'&&op.status!=='blocked'&&op.type!=='delete'&&working.access.farms.includes(op.data.finca_uuid||op.before?.finca_uuid))animals.add(op.record_uuid);
-    return {assetAnimals:[...animals].sort(),assetFarms:[...working.access.farms].sort()};
+    return {assetAnimals:[...animals].sort(),assetFarms:[...working.access.farms].sort(),accessRevision:working.access.revision,accessHash:working.access.fingerprint};
+}
+export async function recoverArchives(working,codec){
+    if(!working.access||working.accessReset)return 0;let count=0;
+    for(const [id,payload]of Object.entries(working.quarantinedArchives||{})){
+        const entries=await codec.read(id,payload),keep=[];
+        for(const entry of entries){if(Array.isArray(entry.operations)&&entry.operations.every(op=>permittedOperation(op,working.access,working.accessValid,entry.operations))){working.archive.push(entry);count++;}else keep.push(entry);}
+        if(keep.length)working.quarantinedArchives[id]=await codec.seal(id,keep);else delete working.quarantinedArchives[id];
+    }
+    return count;
 }
