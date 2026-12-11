@@ -231,7 +231,8 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <div class="flex items-center">
-                                        <div class="w-10 h-10 bg-gradient-to-br from-red-100 to-red-200 rounded-xl flex items-center justify-center mr-3">
+                                        <div data-animal-thumb="{{ $animal->client_uuid }}" data-photo-uuid="{{ $animal->photo_uuid }}" class="w-10 h-10 shrink-0 bg-gradient-to-br from-red-100 to-red-200 rounded-xl flex items-center justify-center mr-3 overflow-hidden">
+                                            <img hidden loading="lazy" alt="" class="w-10 h-10 object-cover">
                                             <i class="fa-solid fa-cow text-red-700"></i>
                                         </div>
                                         <span class="text-sm font-bold text-gray-900">

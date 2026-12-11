@@ -85,7 +85,7 @@
                 current.onsuccess=()=>{
                     if(current.result?.payload.generation!==actor.generation){failure=new Error('La copia local cambió. Vuelve a abrir la ficha.');tx.abort();return;}
                     const name='animal-photo:'+actor.accountId+':'+id;
-                    if(payload){tx.objectStore('vaults').put({accountId:name,payload});result=true;}
+                    if(payload){try{tx.objectStore('vaults').put({accountId:name,payload});result=true;}catch(error){failure=error;tx.abort();}}
                     else {const read=tx.objectStore('vaults').get(name);read.onsuccess=()=>{result=read.result?.payload;};}
                 };
             };

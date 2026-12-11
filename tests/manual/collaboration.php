@@ -4,7 +4,7 @@
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $database = sys_get_temp_dir().'/bovisoft-collaboration-browser-'.substr(sha1(dirname(__DIR__, 2)), 0, 12).'.sqlite';
 if (PHP_SAPI === 'cli') {
-    if (($argv[1] ?? '') !== 'prepare' || ! getenv('BOVISOFT_BROWSER_TEST_PASSWORD')) {
+    if (!in_array($argv[1] ?? '',['prepare','prepare-thumbnails'],true) || ! getenv('BOVISOFT_BROWSER_TEST_PASSWORD')) {
         throw new RuntimeException('Usa prepare y una contraseña ficticia en BOVISOFT_BROWSER_TEST_PASSWORD.');
     }
     if (! file_exists($database)) touch($database);
@@ -33,6 +33,16 @@ if (PHP_SAPI === 'cli') {
     if(!App\Models\Animal::where('finca_id',$farm->id)->where('estado','activo')->where('tipo','vaca')->exists()){
         app(App\Services\WorkspaceRecords::class)->write($owner,'animales','create',[
             'nombre'=>'Hembra ficticia de referencia','tipo'=>'vaca','sexo'=>'hembra','finca_id'=>$farm->id]);
+    }
+    if($argv[1]==='prepare-thumbnails'){
+        $records=app(App\Services\WorkspaceRecords::class);
+        $animal=App\Models\Animal::where('finca_id',$farm->id)->where('nombre','Miniatura ficticia de referencia')->first();
+        if(!$animal)$animal=$records->write($owner,'animales','create',['nombre'=>'Miniatura ficticia de referencia','tipo'=>'vaca','sexo'=>'hembra','finca_id'=>$farm->id]);
+        if(!$animal->photo_uuid){
+            $im=imagecreatetruecolor(100,60);imagefill($im,0,0,imagecolorallocate($im,140,60,50));ob_start();imagepng($im);$bytes=ob_get_clean();imagedestroy($im);
+            $photo=app(App\Services\AnimalPhotos::class)->upload($owner,$animal->client_uuid,['photo_uuid'=>(string)Illuminate\Support\Str::uuid(),'operation_uuid'=>(string)Illuminate\Support\Str::uuid()],$bytes);
+            $records->write($owner,'animales','update',['nombre'=>$animal->nombre,'tipo'=>$animal->tipo,'sexo'=>$animal->sexo,'finca_id'=>$farm->id,'photo_uuid'=>$photo['photo_uuid'],'base_version'=>$animal->version],$animal);
+        }
     }
     echo "Fixture ficticio de colaboración preparado. Correo de pruebas, sin envíos reales.\n";
     exit;

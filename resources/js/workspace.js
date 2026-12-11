@@ -18,6 +18,7 @@ import {calendarRange,renderCalendar} from './calendar';
 import {localCalendarEvents,validateActivity,hydrateActivity} from './calendar-records';
 import {projectCalves,validateReproduction,hydrateReproduction,hydrateAnimalReproduction,calfValues} from './reproduction';
 import {animalPhotoUI} from './animal-photos';
+import {animalThumbnails} from './animal-thumbnails';
 import {sealPhoto,readPhoto,photoValues,validatePhotoReply} from './sync/photo-assets';
 import {validateReply} from './sync/protocol';
 
@@ -54,12 +55,14 @@ function startWorkspace() {
     let searchControl,bellRows;
     let projectionSource, projectionModel, projectionDay;
     const photoUI=animalPhotoUI({load:loadAnimalPhoto,save:saveAnimalPhoto});
+    const thumbnails=animalThumbnails(loadAnimalPhoto);
     const photoMeta=(row,photo,kind)=>({accountId:vault.accountId,generation:vault.generation,animal:row.record_uuid,photo,kind});
     async function persistPhoto(row,photo,kind,blob){
         const expected={...actor(),generation:vault.generation},meta=photoMeta(row,photo,kind),encryptionKey=key;
         const payload=await sealPhoto(await blob.arrayBuffer(),encryptionKey,{...meta,mime:blob.type});
         await assertActor(expected);
-        await (await workspaceStore()).animalPhotoAsset(expected,photo+':'+kind,payload);
+        try{await (await workspaceStore()).animalPhotoAsset(expected,photo+':'+kind,payload);}
+        catch(failure){if(failure.name==='QuotaExceededError')throw Object.assign(new Error('No hay espacio para guardar la fotografía en este dispositivo. Libera espacio y conserva la selección antes de reintentar.'),{code:'BOVI_PHOTO_QUOTA'});throw failure;}
         await assertActor(expected);
     }
     async function localPhoto(row,kind){
@@ -72,12 +75,16 @@ function startWorkspace() {
     async function loadAnimalPhoto(row,kind){
         if(!row.photo_uuid)throw new Error('Sin fotografía registrada.');
         const expected=key&&data?actor():null;
-        if(expected){await assertActor(expected);const local=await localPhoto(row,'source')||await localPhoto(row,kind);if(local)return local;}
+        if(expected){
+            await assertActor(expected);const local=await localPhoto(row,kind);if(local)return local;
+            const pending=data.queue.some(op=>op.photo_upload?.photo_uuid===row.photo_uuid);
+            if(!connected()||pending){const source=await localPhoto(row,'source');if(source)return source;}
+        }
         if(!connected())throw new Error('Conecta para guardar esta fotografía en el dispositivo.');
         const response=await fetch(`/animales/${row.record_uuid}/fotografias/${row.photo_uuid}/${kind}`,{cache:'no-store',headers:{Accept:'image/jpeg'}});
         if(!response.ok)throw new Error('La fotografía no está disponible o ya no tienes acceso a ella.');
         const blob=await response.blob();if(blob.type!=='image/jpeg'||blob.size>5*1024*1024)throw new Error('La respuesta no contiene una fotografía válida.');
-        if(expected){await assertActor(expected);await persistPhoto(row,row.photo_uuid,kind,blob);}
+        if(expected){await assertActor(expected);try{await persistPhoto(row,row.photo_uuid,kind,blob);}catch(failure){if(failure.code!=='BOVI_PHOTO_QUOTA')throw failure;notice('La fotografía se puede ver con Internet, pero no hay espacio para guardarla sin conexión.');}}
         return blob;
     }
     async function uploadAnimalPhoto(row,keys,file,signal,csrf=session?.csrf_token){
@@ -211,6 +218,7 @@ function startWorkspace() {
     }
     function lock(message = 'Inicia sesión con Internet para acceder a los datos de tu cuenta.') {
         photoUI.clear();
+        thumbnails.clear();
         clearDashboardMap(main);
         searchControl?.clear();
         projectionSource=projectionModel=projectionDay=null;
@@ -340,7 +348,7 @@ function startWorkspace() {
             });
         }
         clone.querySelectorAll('script,meta,input[name="_token"],input[type="password"],input[name="photo"],input[type="file"]:not([data-photo-input]),[data-online-sensitive]').forEach(node=>node.remove());
-        clone.querySelectorAll('[data-animal-photo] img').forEach(node=>{node.removeAttribute('src');node.hidden=true;});
+        clone.querySelectorAll('[data-animal-photo] img,[data-animal-thumb] img').forEach(node=>{node.removeAttribute('src');node.hidden=true;});
         // Collection data comes from the complete catalog. Keep only the native
         // row pattern, avoiding thousands of duplicated rows in encrypted HTML.
         if(new URL(path,location.origin).pathname==='/animales')clone.querySelectorAll('#tabla-animales tbody tr').forEach((row,index)=>{if(index)row.remove();});
@@ -514,6 +522,7 @@ function startWorkspace() {
                 node.dataset.offlineRow=row.record_uuid;node.dataset.nombre=(row.nombre||'').toLocaleLowerCase('es');node.dataset.codigo=(row.codigo||'').toLocaleLowerCase('es');node.dataset.tipo=row.tipo;node.dataset.finca=String(model.fincas[row.finca_uuid]?.id||row.finca_uuid);
                 text(cells[0],'span',row.codigo||'Pendiente');text(cells[1],'span',row.nombre||'Sin nombre');text(cells[2],'span',upper(row.tipo));text(cells[3],'span',upper(row.sexo));
                 cells[4].textContent=row.raza||'N/A';text(cells[5],'span',model.fincas[row.finca_uuid]?.nombre);cells[6].textContent=age(row);text(cells[7],'span',row.peso_actual?row.peso_actual+' kg':'N/A');
+                const thumb=node.querySelector('[data-animal-thumb]');if(thumb){thumb.dataset.animalThumb=row.record_uuid;thumb.dataset.photoUuid=row.photo_uuid||'';thumb.querySelector('img').hidden=true;thumb.querySelector('img').removeAttribute('src');thumb.querySelector('i').hidden=false;}
                 const type=cells[2].querySelector('span'),color={vaca:'pink',toro:'blue',ternero:'green',novilla:'purple'}[row.tipo]||'purple';
                 type.className=type.className.replace(/from-\w+-600|to-\w+-800/g,'').trim()+` from-${color}-600 to-${color}-800`;
                 const typeIcon=type.querySelector('i');if(typeIcon)typeIcon.className='fas fa-'+(row.tipo==='vaca'?'venus':row.tipo==='toro'?'mars':'baby')+' mr-1';
@@ -1259,6 +1268,7 @@ function startWorkspace() {
             enableOfflineForm();indicator();showSearchTarget();
             if(key&&data&&/^\/animales\/[^/]+$/.test(location.pathname))photoUI.refresh(findRecord('animales',location.pathname.split('/')[2]));
             else photoUI.refresh();
+            thumbnails.resume();
         })().finally(()=>{muted=false;});
         return bootPromise;
     }
