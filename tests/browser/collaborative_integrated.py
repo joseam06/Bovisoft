@@ -28,7 +28,7 @@ with sync_playwright() as p:
  page.on('pageerror',lambda e:errors.append(str(e)));login(page,'vet@example.test',True)
  model=local(page);farm=next(f for f in model['base']['fincas'].values() if f['nombre']=='COL-UI-A')
  cow=next(a for a in model['base']['animales'].values() if a['finca_uuid']==farm['record_uuid'] and not a.get('venta_registrada'));animal=cow['record_uuid']
- if os.environ.get('BOVISOFT_INTEGRATION_STAGE') not in ['recovery','accounts']:
+ if os.environ.get('BOVISOFT_INTEGRATION_STAGE') not in ['recovery','accounts','trash']:
   edit(page,cow,'Local conservado '+suffix);ctx.set_offline(True);page.locator('[data-photo-input]').first.set_input_files({'name':'persistente.png','mimeType':'image/png','buffer':png(90)});save(page)
   wait(page,lambda:len(local(page)['queue'])==1,'No se guardó el pendiente');op=local(page)['queue'][0];ctx.close()
   ctx=open_context(p,directory,True);page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
@@ -65,6 +65,8 @@ with sync_playwright() as p:
   owner.goto(BASE+'/administracion/papelera?module=animales',wait_until='networkidle');owner.get_by_role('link').filter(has_text=local_name).click();form=owner.locator('form[action$="/restaurar"]');form.locator('[name=confirmar]').check();form.get_by_role('button',name='Restaurar registro').click()
   page.reload(wait_until='networkidle');wait(page,lambda:animal in local(page)['base']['animales'],'No propagó la restauración');assert local(page)['base']['animales'][animal]['photo_uuid']==photo
   print('PASS eliminar/deshacer, papelera y restauración remota: UUID y foto conservados.',flush=True)
+  if os.environ.get('BOVISOFT_INTEGRATION_STAGE')=='trash':
+   assert not errors,errors;ctx.close();owner_ctx.browser.close();raise SystemExit(0)
  second=ctx.new_page();second.goto(BASE+'/perfil',wait_until='networkidle');second.wait_for_function('document.body.dataset.offlineReady==="true"')
  # A pending own-profile operation cannot be sent or exposed by another account.
  account_posts=[];ctx.on('request',lambda r:account_posts.append(r.post_data_json) if r.method=='POST' and r.url.endswith('/api/offline/v1/workspace/operations') else None)

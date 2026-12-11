@@ -1,5 +1,5 @@
 <?php
-$roots=['current'=>dirname(__DIR__,2),'0a19701'=>dirname(__DIR__,3).'/Bovisoft-bench-0a','a207d27'=>dirname(__DIR__,3).'/Bovisoft-bench-a207'];
+$roots=['current'=>dirname(__DIR__,2),'stable'=>dirname(__DIR__,3).'/Bovisoft-stability','0a19701'=>dirname(__DIR__,3).'/Bovisoft-bench-0a','a207d27'=>dirname(__DIR__,3).'/Bovisoft-bench-a207'];
 $key=getenv('BOVISOFT_BENCH_VERSION')?:'current';if(!isset($roots[$key]))throw new RuntimeException('Versión no permitida');
 $public=realpath($roots[$key].'/public');$path=rawurldecode(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)?:'/');$asset=realpath($public.$path);
 if($asset&&str_starts_with($asset,$public.DIRECTORY_SEPARATOR)&&is_file($asset))return false;
