@@ -115,7 +115,7 @@ class WorkspaceJournal
         return $context !== null ? ($context[$class][$id] ?? null) : $class::withTrashed()->whereKey($id)->value('client_uuid');
     }
 
-    public static function serializeMany(\Illuminate\Support\Collection $rows): array
+    public static function serializeMany(\Illuminate\Support\Collection $rows, ?\App\Models\User $actor = null): array
     {
         $context=[];
         foreach(['finca_id'=>Finca::class,'animal_id'=>Animal::class,'potrero_id'=>\App\Models\Potrero::class,'ingreso_venta_id'=>\App\Models\Ingreso::class,'salud_id'=>\App\Models\Salud::class] as $field=>$class){
@@ -125,6 +125,22 @@ class WorkspaceJournal
         }
         $health=$rows->filter(fn($r)=>$r instanceof \App\Models\Salud)->pluck('id');
         $context['expenses']=$health->isEmpty()?[]:array_fill_keys(\App\Models\Egreso::whereIn('salud_id',$health)->pluck('salud_id')->all(),true);
+        if($actor?->isVeterinarian()){
+            // Operational history retains its original UUID references. Current
+            // animal attributes must not disclose hidden genealogy or paddocks.
+            $animals=$rows->filter(fn($r)=>$r instanceof Animal);
+            if($animals->isEmpty())return $rows->map(fn($record)=>self::serialize($record,$context))->values()->all();
+            $allowedAnimals=app(FarmAccess::class)->module($actor,'animales')->whereIn('id',$animals->pluck('madre_id')->merge($animals->pluck('padre_id'))->filter()->unique())->pluck('id')->all();
+            $allowedPaddocks=app(FarmAccess::class)->module($actor,'potreros')->whereIn('id',$animals->pluck('potrero_id')->filter()->unique())->pluck('id')->all();
+            return $rows->map(function($record)use($context,$allowedAnimals,$allowedPaddocks){
+                $value=self::serialize($record,$context);
+                if($record instanceof Animal){
+                    foreach(['madre','padre'] as $parent)if($record->{$parent.'_id'}&&!in_array($record->{$parent.'_id'},$allowedAnimals,true))$value[$parent.'_uuid']=null;
+                    if($record->potrero_id&&!in_array($record->potrero_id,$allowedPaddocks,true)){$value['potrero_id']=null;$value['potrero_uuid']=null;}
+                }
+                return $value;
+            })->values()->all();
+        }
         return $rows->map(fn($record)=>self::serialize($record,$context))->all();
     }
 }

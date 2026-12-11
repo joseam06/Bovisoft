@@ -138,8 +138,9 @@ class WorkspaceSync
 
     public function snapshot(User $user, bool $chunkTransport = false): array
     {
-        return $this->journal->transaction($user->id, function ($head) use ($user, $chunkTransport) {
+        return $this->readTransaction($user, function ($head, $access, $positions) use ($user, $chunkTransport) {
             $catalog = $this->catalog($user);
+            if($user->isVeterinarian())$catalog['collaboration']=['access'=>$access,'positions'=>$positions];
             $id = (string) Str::uuid();
             $json = json_encode($catalog, JSON_THROW_ON_ERROR);
             $chunkStorage = \Illuminate\Support\Facades\Schema::hasTable('workspace_snapshot_chunks');
@@ -171,32 +172,28 @@ class WorkspaceSync
                 abort_unless(strlen($json)===$metadata['bytes'] && hash_equals($metadata['sha256'],hash('sha256',$json)),409);
                 $data=json_decode($json,true,flags:JSON_THROW_ON_ERROR);
             }
+            if($user->isVeterinarian())abort_unless(isset($data['collaboration'])&&$data['collaboration']['access']===$this->accessManifest($user),409,'Tus asignaciones cambiaron. Conserva tus pendientes y actualiza los datos.');
             // Old materialized pages cannot retain records whose access was revoked.
             foreach (self::MODULES as $module => $class) {
                 $ids = array_column(array_filter($data['records'], fn ($row) => $row['module'] === $module), 'record_uuid');
                 if(!$ids)continue;
-                $query = (in_array($module, ['ingresos','egresos'], true) ? FinancialService::authorized($class, $user->id) : $class::where('user_id', $user->id))->whereIn('client_uuid', $ids);
-                if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
-                if (! in_array($module, ['fincas','perfil'], true)) {
-                    $query->whereHas('finca', fn ($q) => $q->delUsuario($user->id));
-                }
-                if (in_array($module, ['produccion', 'salud'], true)) $query->whereHas('animal', fn ($q) => $q->where('user_id', $user->id));
+                $query = $this->authorizedQuery($module,$user)->whereIn('client_uuid', $ids);
                 abort_unless($query->count() === count($ids), 409, 'Los permisos o las referencias cambiaron. Repite la descarga.');
             }
             $potreros = array_column($data['references']['potreros'], 'id');
-            abort_unless(Potrero::where('user_id', $user->id)->whereIn('id', $potreros)
-                ->whereHas('finca', fn ($q) => $q->delUsuario($user->id))->count() === count($potreros), 409);
+            abort_unless($this->authorizedQuery('potreros',$user)->whereIn('id',$potreros)->count()===count($potreros),409);
             $pages = $metadata && $metadata['chunk_transport'] ? $metadata['parts'] : max(1, (int) ceil(count($data['records']) / 100));
             abort_if($page < 1 || $page > $pages, 404);
             $complete = $page === $pages;
+            $cursor=$complete?($user->isVeterinarian()?$this->collaborativeCursor($user,$data['collaboration']['positions'],$data['collaboration']['access']):$this->cursor($user,(int)$snapshot->sequence)):null;
             if($metadata && $metadata['chunk_transport'])return ['account_id'=>$user->id,'snapshot_uuid'=>$id,'format'=>'catalog-chunks-v1',
                 'total_records'=>count($data['records']),'total_bytes'=>$metadata['bytes'],'sha256'=>$metadata['sha256'],'part'=>$page,'parts'=>$pages,
-                'chunk'=>$parts[$page-1]->payload,'complete'=>$complete,'next_page'=>$complete?null:$page+1,'cursor'=>$complete?$this->cursor($user,(int)$snapshot->sequence):null];
+                'chunk'=>$parts[$page-1]->payload,'complete'=>$complete,'next_page'=>$complete?null:$page+1,'cursor'=>$cursor];
 
             return ['account_id' => $user->id, 'snapshot_uuid' => $id, 'total_records' => count($data['records']),
                 'records' => array_slice($data['records'], ($page - 1) * 100, 100), 'references' => $data['references'],
                 'complete' => $complete, 'next_page' => $complete ? null : $page + 1,
-                'cursor' => $complete ? $this->cursor($user, (int) $snapshot->sequence) : null];
+                'cursor' => $cursor]+($user->isVeterinarian()?['access'=>$data['collaboration']['access']]:[]);
         });
     }
 
@@ -208,6 +205,8 @@ class WorkspaceSync
             throw ValidationException::withMessages(['cursor' => 'El cursor no es válido.']);
         }
         abort_unless(($position['owner'] ?? null) === $user->id && ($position['kind'] ?? null) === 'workspace', 404);
+        if($user->isVeterinarian())return $this->collaborativeChanges($user,$position);
+        abort_if(isset($position['positions']),409,'El tipo de cuenta cambió. Actualiza los datos.');
 
         return $this->journal->transaction($user->id, function ($head) use ($user, $position) {
             $modules=$this->downloadModules();$valid=[];$members=[];
@@ -255,13 +254,14 @@ class WorkspaceSync
             $query=$this->authorizedQuery($module,$user);
             $rows = $query->orderBy('id')->limit(10001)->get();
             abort_if($rows->count() > 10000, 422, 'La copia local admite hasta diez mil registros por módulo; la copia anterior se conserva.');
-            foreach (WorkspaceJournal::serializeMany($rows) as $row) $records[] = ['module' => $module] + $row;
+            foreach (WorkspaceJournal::serializeMany($rows,$user) as $row) $records[] = ['module' => $module] + $row;
         }
         $potreros = array_values(array_filter($records, fn ($r) => $r['module'] === 'potreros'));
         return ['records' => $records, 'references' => $this->referenceCatalog($potreros,$modules)];
     }
     private function authorizedQuery(string $module,User $user)
     {
+        if($user->isVeterinarian())return app(FarmAccess::class)->module($user,$module);
         $class=self::MODULES[$module];$query=in_array($module,['ingresos','egresos'],true)?FinancialService::authorized($class,$user->id):$class::where('user_id',$user->id);
         if(in_array($module,['actividades','reproduccion']))$query->withAuthorizedParents($user->id);
         if(!in_array($module,['fincas','perfil'],true))$query->whereHas('finca',fn($q)=>$q->delUsuario($user->id));
@@ -278,6 +278,84 @@ class WorkspaceSync
     private function cursor(User $user, int $sequence): string
     {
         return Crypt::encryptString(json_encode(['kind' => 'workspace', 'owner' => $user->id, 'sequence' => $sequence], JSON_THROW_ON_ERROR));
+    }
+
+    /** A versioned read contract; the owner scalar cursor remains unchanged. */
+    private function accessManifest(User $actor): array
+    {
+        $farms=app(FarmAccess::class)->farms($actor)->orderBy('id')->get(['id','user_id','client_uuid']);
+        return ['version'=>1,'revision'=>(int)User::whereKey($actor->id)->value('farm_access_revision'),
+            'farms'=>$farms->pluck('client_uuid')->all(),
+            'fingerprint'=>hash('sha256',json_encode($farms->map(fn($f)=>[$f->id,$f->user_id,$f->client_uuid])->all(),JSON_THROW_ON_ERROR))];
+    }
+
+    private function readTransaction(User $actor, callable $callback): mixed
+    {
+        return $this->journal->transaction($actor->id,function($head)use($actor,$callback){
+            if(!$actor->isVeterinarian())return $callback($head,null,null);
+            \App\Models\WorkspaceProfile::firstOrCreate(['user_id'=>$actor->id],['name'=>$actor->name]);
+            $head=(int)DB::table('workspace_sync_heads')->where('user_id',$actor->id)->value('sequence');
+            $access=$this->accessManifest($actor);
+            $owners=app(FarmAccess::class)->farms($actor)->pluck('user_id')->push($actor->id)->unique()->sort()->values()->all();
+            // Same actor-first lock order as apply(); canonical owners then have
+            // a deterministic order. The existing transaction retries deadlocks.
+            $lock=function($index,$positions)use(&$lock,$owners,$actor,$head,$access,$callback){
+                if($index===count($owners)){
+                    abort_unless($access===$this->accessManifest($actor),409,'Las asignaciones cambiaron. Repite la descarga.');
+                    return $callback($head,$access,$positions);
+                }
+                $owner=(int)$owners[$index];
+                if($owner===$actor->id)return $lock($index+1,$positions+[$owner=>$head]);
+                return $this->journal->transaction($owner,fn($sequence)=>$lock($index+1,$positions+[$owner=>$sequence]));
+            };
+            return $lock(0,[]);
+        });
+    }
+
+    private function collaborativeCursor(User $actor,array $positions,array $access): string
+    {
+        return Crypt::encryptString(json_encode(['kind'=>'workspace','owner'=>$actor->id,'contract'=>2,'positions'=>$positions,'access'=>$access],JSON_THROW_ON_ERROR));
+    }
+
+    private function collaborativeChanges(User $actor,array $position): array
+    {
+        return $this->readTransaction($actor,function($head,$access,$heads)use($actor,$position){
+            $modules=$this->downloadModules();$members=[];$valid=[];
+            foreach($modules as $module=>$class){
+                $members[$module]=$this->authorizedQuery($module,$actor)->orderBy('id')->limit(10001)->pluck('id','client_uuid')->all();
+                abort_if(count($members[$module])>10000,422,'La copia anterior se conserva: demasiados registros para este contrato.');
+                $valid[$module]=array_keys($members[$module]);
+            }
+            $base=['account_id'=>$actor->id,'access'=>$access,'valid'=>$valid];
+            // A changed grant also needs existing rows, not only new journal
+            // events. Send the authoritative allowlist before requesting reset.
+            if(($position['contract']??null)!==2||($position['access']??null)!==$access||array_keys($position['positions']??[])!==array_keys($heads))
+                return $base+['changes'=>[],'reset_required'=>true,'has_more'=>false,'cursor'=>null];
+            $positions=$position['positions'];$scan=collect();$budget=200;
+            foreach($heads as $owner=>$sequence){
+                abort_unless(is_int($positions[$owner])&&$positions[$owner]>=0&&$positions[$owner]<=$sequence,409);
+                if(!$budget)continue;
+                $events=DB::table('workspace_sync_changes')->where('user_id',$owner)->whereIn('module',array_keys($modules))
+                    ->where('sequence','>',$positions[$owner])->where('sequence','<=',$sequence)->orderBy('sequence')->limit($budget)->get();
+                $positions[$owner]=$events->isEmpty()?$sequence:(int)$events->last()->sequence;
+                $scan=$scan->concat($events);$budget-=$events->count();
+            }
+            $rows=collect();
+            foreach($scan->groupBy('module') as $module=>$events){
+                $ids=[];foreach($events as $event)if(isset($members[$module][$event->record_uuid]))$ids[]=$members[$module][$event->record_uuid];
+                if($ids)$rows=$rows->concat($this->authorizedQuery($module,$actor)->whereIn('id',array_unique($ids))->get());
+            }
+            $changes=[];
+            foreach(WorkspaceJournal::serializeMany($rows,$actor) as $i=>$row)$changes[]=['module'=>WorkspaceModules::name($rows[$i]),'action'=>'upsert','record'=>['module'=>WorkspaceModules::name($rows[$i])]+$row];
+            // Private/deleted UUIDs are never disclosed by scanning another
+            // owner's diary. The complete allowlist removes remote deletions.
+            $paddocks=$this->authorizedQuery('potreros',$actor)->orderBy('id')->get();
+            $paddockData=array_map(fn($row)=>['module'=>'potreros']+$row,WorkspaceJournal::serializeMany($paddocks,$actor));
+            abort_unless($access===$this->accessManifest($actor),409,'Las asignaciones cambiaron. Conserva los pendientes.');
+            return $base+['changes'=>$changes,'references'=>$this->referenceCatalog($paddockData,$modules),
+                'profile'=>['name'=>$actor->name,'photo_url'=>$actor->foto_url]+$actor->accountStatus(),
+                'cursor'=>$this->collaborativeCursor($actor,$positions,$access),'has_more'=>$positions!==$heads];
+        });
     }
 
     private function canonical(array $value): array

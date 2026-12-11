@@ -353,6 +353,76 @@ class CollaborativeOperationsTest extends FincasTestCase
         $this->getJson('/api/buscar?q=BUSQ')->assertOk()->assertJsonPath('total',0);
     }
 
+    private function sharedSnapshot(bool $chunks=false): array
+    {
+        $base='/api/offline/v1/workspace';
+        $first=$this->postJson($base.'/snapshots',$chunks?['format'=>'catalog-chunks-v1']:[])->assertOk()->json();$last=$first;
+        while(!$last['complete'])$last=$this->getJson($base.'/snapshots/'.$first['snapshot_uuid'].'?page='.$last['next_page'])->assertOk()->json();
+        return $last+['first_snapshot_uuid'=>$first['snapshot_uuid']];
+    }
+
+    public function test_shared_snapshot_reauthorizes_chunks_and_hides_private_parent_attributes(): void
+    {
+        $cow=$this->animal($this->farm,'SNAPSHOT-COMPARTIDO');$secret=$this->animal($this->hidden,'SNAPSHOT-PRIVADO');
+        $cow->forceFill(['madre_id'=>$secret->id])->save();
+        $this->login($this->vet);$this->withHeader('X-Bovi-Workspace-Schema','6');
+        $snapshot=$this->sharedSnapshot();$rows=collect($snapshot['records']);
+        $this->assertCount(2,$rows->where('module','fincas'));
+        $visible=$rows->firstWhere('record_uuid',$cow->client_uuid);
+        $this->assertNull($visible['madre_uuid']);
+        $this->assertStringNotContainsString('SNAPSHOT-PRIVADO',json_encode($snapshot));
+        $this->assertFalse($rows->contains('record_uuid',$secret->client_uuid));
+        $chunk=$this->sharedSnapshot(true);
+        $membership=\App\Models\FarmMembership::where('finca_id',$this->farm->id)->where('user_id',$this->vet->id)->sole();
+        app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$membership->version);
+        foreach([$snapshot,$chunk] as $copy)$this->getJson('/api/offline/v1/workspace/snapshots/'.$copy['first_snapshot_uuid'].'?page=1')->assertStatus(409)->assertDontSee('SNAPSHOT-COMPARTIDO');
+        $this->login($this->other);
+        $this->getJson('/api/offline/v1/workspace/snapshots/'.$snapshot['first_snapshot_uuid'].'?page=1')->assertNotFound();
+    }
+
+    public function test_vector_cursor_delivers_both_owners_without_private_diary_entries_and_revokes_without_mutations(): void
+    {
+        $a=$this->animal($this->farm,'VECTOR-A');$b=$this->animal($this->second,'VECTOR-B');$private=$this->animal($this->hidden,'VECTOR-PRIVADO');
+        $this->login($this->vet);$snapshot=$this->sharedSnapshot();$records=app(WorkspaceRecords::class);
+        foreach([[$this->owner,$a,$this->farm],[$this->other,$b,$this->second],[$this->owner,$private,$this->hidden]] as [$owner,$animal,$farm])
+            $records->write($owner,'animales','update',$this->animalData($farm)+['base_version'=>1],$animal);
+        $url='/api/offline/v1/workspace/changes?cursor=';
+        $delta=$this->getJson($url.urlencode($snapshot['cursor']))->assertOk()->json();
+        $this->assertEqualsCanonicalizing([$a->client_uuid,$b->client_uuid],array_column(array_column($delta['changes'],'record'),'record_uuid'));
+        $this->assertStringNotContainsString($private->client_uuid,json_encode($delta));
+        $this->getJson($url.urlencode($delta['cursor']))->assertOk()->assertJsonCount(0,'changes')->assertJsonPath('has_more',false);
+        $records->write($this->other,'animales','delete',['base_version'=>2],$b->fresh());
+        $deleted=$this->getJson($url.urlencode($delta['cursor']))->assertOk()->json();
+        $this->assertNotContains($b->client_uuid,$deleted['valid']['animales']);
+        $membership=\App\Models\FarmMembership::where('finca_id',$this->farm->id)->where('user_id',$this->vet->id)->sole();
+        app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$membership->version);
+        $reset=$this->getJson($url.urlencode($deleted['cursor']))->assertOk()->assertJsonPath('reset_required',true)->json();
+        $this->assertNotContains($a->client_uuid,$reset['valid']['animales']);
+        $this->assertSame([$this->second->client_uuid],$reset['access']['farms']);
+        app(FarmAccess::class)->grant($this->owner,$this->vet,$this->farm->id);
+        $this->getJson($url.urlencode($deleted['cursor']))->assertOk()->assertJsonPath('reset_required',true);
+        $this->login($this->other);$this->getJson($url.urlencode($deleted['cursor']))->assertNotFound();
+    }
+
+    public function test_vector_pages_advance_independently_and_snapshot_rejects_a_newly_hidden_animal(): void
+    {
+        $a=$this->animal($this->farm,'PAGINA-A');$b=$this->animal($this->second,'PAGINA-B');
+        $this->login($this->vet);$snapshot=$this->sharedSnapshot();
+        app(WorkspaceRecords::class)->write($this->other,'animales','update',$this->animalData($this->second)+['base_version'=>1],$b);
+        app(\App\Services\WorkspaceJournal::class)->transaction($this->owner->id,function($head)use($a){
+            $rows=[];for($i=1;$i<=201;$i++)$rows[]=['user_id'=>$this->owner->id,'sequence'=>$head+$i,'module'=>'animales','record_uuid'=>$a->client_uuid,'payload'=>'{}','created_at'=>now()];
+            DB::table('workspace_sync_changes')->insert($rows);
+            DB::table('workspace_sync_heads')->where('user_id',$this->owner->id)->update(['sequence'=>$head+201]);
+        });
+        $url='/api/offline/v1/workspace/changes?cursor=';
+        $first=$this->getJson($url.urlencode($snapshot['cursor']))->assertOk()->assertJsonPath('has_more',true)->json();
+        $second=$this->getJson($url.urlencode($first['cursor']))->assertOk()->assertJsonPath('has_more',false)->json();
+        $this->assertContains($b->client_uuid,array_column(array_column($second['changes'],'record'),'record_uuid'));
+        $this->getJson($url.urlencode($second['cursor']))->assertOk()->assertJsonCount(0,'changes');
+        app(WorkspaceRecords::class)->write($this->owner,'animales','update',$this->animalData($this->hidden)+['base_version'=>1],$a);
+        $this->getJson('/api/offline/v1/workspace/snapshots/'.$snapshot['first_snapshot_uuid'].'?page=1')->assertStatus(409);
+    }
+
     public function test_six_reports_authorize_filters_and_project_all_historical_sections(): void
     {
         $records=app(WorkspaceRecords::class);$cow=$this->animal($this->farm,'REPORTE-VISIBLE');$secret=$this->animal($this->hidden,'REPORTE-PRIVADO');

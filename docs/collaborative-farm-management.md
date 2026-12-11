@@ -7,9 +7,9 @@ Inicio: 10 de diciembre de 2026. Rama `feature/collaborative-farm-management`, w
 | Fase | Estado |
 |---|---|
 | 0 · Arquitectura y aislamiento del trabajo | Completa |
-| 1 · Roles y membresías | Completa; integración de consumidores pendiente de fase 3 |
+| 1 · Roles y membresías | Completa |
 | 2 · Registro y selección inicial | Completa |
-| 3 · Autorización transversal | En ejecución; no completa |
+| 3 · Autorización transversal | Completa en servidor; integración offline de cliente corresponde a fase 9 |
 | 4 · Administración e invitaciones | Pendiente |
 | 5 · Auditoría y reversión | Pendiente |
 | 6 · Papelera y restauración | Pendiente |
@@ -50,9 +50,9 @@ Una desconexión impide conocer una revocación nueva: no prometer bloqueo remot
 
 ## Continuación exacta
 
-Continuar fase 3 después de los componentes validados Fincas/Animales/Potreros/Producción/Salud/Finanzas, búsqueda global, Calendario, Reproducción, Dashboard, Alertas y seis PDF existentes. Ya existe la frontera actor/propietario en `WorkspaceRecords` y el envío idempotente admite actores compartidos. Faltan las APIs de descarga/cambios colaborativos y comprobar sus consumidores y referencias. No abrir aún rutas de invitaciones públicas ni presentar la rama como lista para desplegar.
+La fase 3 de servidor incluye ahora snapshots compartidos y cursores vectoriales por propietario, además de los consumidores ya validados. Continuar con fase 4 (panel, invitaciones y notificaciones internas) y posteriormente fases 5–11. La integración y habilitación del cliente colaborativo sigue en fase 9; no presentar la rama como lista para desplegar.
 
-Paso inmediato: unificar snapshots/cambios/manifiestos antes de habilitar la preparación veterinaria. `WorkspaceSync` todavía usa un cursor escalar y diario de un único propietario: una cuenta veterinaria con varias fincas de distintos propietarios necesita posiciones por propietario y revisión de acceso; cambiar únicamente los filtros SQL perdería actualizaciones. Reautorizar cada página materializada, incluyendo las referencias, y entregar revocaciones aunque no haya mutaciones. Revisar también el protocolo antiguo de `ProductionSyncService`; no crear una segunda cola. Mantener deshabilitada la preparación automática veterinaria hasta validar el contrato y el cliente, conservando el offline del propietario. `FinancialService::submit` y `WorkspaceSync::apply` ya reutilizan recibos por actor y propietario canónico; no reconstruirlos. Después continuar fases 4–11. Las pruebas satisfactorias de componentes sin cambios no se repiten.
+El contrato veterinario usa `contract: 2`, posiciones por propietario y manifiesto de fincas/revisión; el propietario conserva el cursor escalar anterior. Ante `reset_required`, el cliente deberá aplicar `valid` y bloquear pendientes revocados antes de descargar otra copia, sin descartarlos. Esa adaptación aún no está habilitada en `/offline/session`. El protocolo antiguo de Producción se conserva exclusivamente para propietarios; veterinarios utilizan Workspace, sin segunda cola. `FinancialService::submit` y `WorkspaceSync::apply` ya reutilizan recibos por actor y propietario canónico; no reconstruirlos. Las pruebas satisfactorias de componentes sin cambios no se repiten.
 
 **Estado temporal explícito:** la preparación offline automática continúa íntegra para propietarios; no se habilita aún para veterinarios en `/offline/session`. El protocolo actual solo descarga propiedad individual y proyectaría una lista vacía sobre las vistas compartidas SSR. La fase 9 debe habilitarlo únicamente después de adaptar manifiestos, cursores, revalidación de snapshots, revocaciones y bloqueo conservando pendientes. No hay límite temporal ni botón nuevo. Esta restricción de una integración en curso no es el resultado final solicitado.
 
@@ -152,6 +152,17 @@ Los seis reportes PDF (inventario, salud, vacunación, tratamientos, historial i
 - La regresión existente de generación real de los seis PDF con 100 animales pasó: 1 prueba / 21 aserciones, todos con menos de 20 consultas. No se repitió después de corregir únicamente el mock y las expectativas del nuevo test.
 - Chromium: Dashboard, filtro por finca, Alertas y Reportes accesibles desde las rutas originales, sin finca privada, sin errores JS ni desbordamiento a 390/768/1440. `tests/run-collaborative-browser.ps1 -Scenario insights`. Emulación, no dispositivos físicos.
 - No hubo migraciones, dependencias nuevas, cambios de diseño ni activación de push. La fase 3 sigue parcial por descarga y sincronización colaborativas; fases 4–10 aún pendientes.
+
+### Cierre de fase 3 · Contrato colaborativo de descarga
+
+`WorkspaceSync` reutiliza catálogo, paginación, serialización, transacciones y diarios existentes. Para veterinarios bloquea primero el diario del actor y después los de propietarios en orden estable, captura posiciones independientes y revalida el manifiesto. La creación inicial del perfil sucede antes de fijar su posición. Cada página materializada, incluso bloques, reautoriza registros y referencias; cambios de asignación invalidan la copia. Los deltas consultan valores actuales autorizados, nunca publican payloads históricos privados ni UUID de operaciones de fincas no asignadas. La lista completa `valid` retira borrados y traslados; una revocación sin mutación devuelve el nuevo manifiesto y exige reemplazar la copia. Una nueva concesión también exige snapshot para incorporar historial anterior.
+
+La serialización de animales elimina referencias actuales a genealogía y potreros privados; las asociaciones históricas originales permanecen como UUID sin atributos actuales. El contrato antiguo de Producción rechaza veterinarios con explicación de usar el protocolo compartido.
+
+- PostgreSQL 17.11: tres escenarios nuevos, 3/36 satisfactorios: dos propietarios, filtros privados, cursores aislados, revocación/reconcesión sin mutación, borrado remoto, chunks revocados, traslado durante una copia y paginación de más de 200 eventos sin perder el segundo propietario.
+- MariaDB 10.4.28: mismos tres escenarios, 3/36 satisfactorios.
+- Los 12 escenarios existentes de `WorkspaceSyncTest` pasaron. En `ProductionSyncTest`, 14 pasaron y uno esperaba el texto antiguo del conflicto; se actualizó únicamente la aserción al mensaje común vigente y se reejecutó ese escenario: 1/21 satisfactorio. El registro intacto y la reversión/borrado correcto siguen comprobados. Sin suites completas.
+- No se habilitó todavía el cliente veterinario: recuperación de pendientes, aplicación del manifiesto entre pestañas y recorrido sin conexión se validarán en fase 9. La fase 3 cerrada es la frontera de autorización del servidor, no una declaración de offline colaborativo completo.
 
 ## Publicación y límites
 

@@ -100,7 +100,7 @@ class ProductionSyncTest extends FincasTestCase
         $this->assertSame('19.00', $record->fresh()->litros);
         $this->from('/produccion/'.$record->id)->delete('/produccion/'.$record->id, ['base_version' => 1])
             ->assertRedirect()->assertSessionHasErrors('base_version');
-        $this->get('/produccion/'.$record->id)->assertOk()->assertSee('Este registro cambió');
+        $this->get('/produccion/'.$record->id)->assertOk()->assertSee('El registro cambió');
         $this->assertFalse($record->fresh()->trashed());
         $this->deleteJson('/produccion/'.$record->id, ['base_version' => 2])->assertRedirect();
         $this->assertSoftDeleted('producciones', ['id' => $record->id]);
