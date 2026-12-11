@@ -10,10 +10,13 @@ final class DashboardInsights {
         foreach(WorkspaceModules::MODELS as $module=>$class){
             if($module==='perfil')continue;if(!Schema::hasTable((new $class)->getTable()))continue;
             if($module==='actividades'){$model[$module]=[];$complete[]=$module;continue;} // CalendarEvents supplies these once below.
+            if($user->isVeterinarian())$q=app(FarmAccess::class)->module($user,$module);
+            else {
             $q=in_array($module,['ingresos','egresos'])?FinancialService::authorized($class,$user->id):$class::where('user_id',$user->id);
             if($module!=='fincas')$q->whereHas('finca',fn($f)=>$f->delUsuario($user->id));
             if(in_array($module,['actividades','reproduccion']))$q->withAuthorizedParents($user->id);
             if(in_array($module,['produccion','salud']))$q->whereHas('animal',fn($a)=>$a->where('user_id',$user->id)->whereHas('finca',fn($f)=>$f->delUsuario($user->id)));
+            }
             if(in_array($module,['produccion','ingresos','egresos']))$q->whereBetween('fecha',[$filters['prev_desde'],$filters['hasta']]);
             // Do not load observations, photographs or prescription text into analytics.
             $common=['id','user_id','client_uuid','version','deleted_at','created_at','updated_at'];
@@ -59,7 +62,7 @@ final class DashboardInsights {
         $enrichedPaddocks=array_map(fn($r)=>$r+['finca_nombre'=>$model['fincas'][$r['finca_uuid']]['nombre']??'Finca'],$paddocks);
         $alerts=array_merge(AlertRules::generate($enrichedHealth,$today,$enrichedPaddocks),PlanningAlerts::fromEvents($events,$today));$rank=['critico'=>0,'urgente'=>1,'advertencia'=>2,'info'=>3];usort($alerts,fn($a,$b)=>($rank[$a['nivel']]<=>$rank[$b['nivel']])?:strcmp($a['id'],$b['id']));
         $counts['alertas']=count($alerts);$counts['carencia']=count(array_filter($health,fn($r)=>!empty($r['fin_carencia'])&&$r['fin_carencia']>=$today));$counts['proximas']=count(array_filter($health,fn($r)=>!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next));
-        $sanitary=['en_tratamiento'=>count(array_unique(array_column(array_filter($health,fn($r)=>$r['estado']==='en_tratamiento'),'animal_uuid'))),'vacunaciones'=>count(array_filter($health,fn($r)=>$r['tipo']==='vacunacion'&&!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next)),
+        $sanitary=['en_tratamiento'=>count(array_unique(array_map(fn($r)=>$r['animal_uuid']??('historical:'.($r['animal_id']??$r['record_uuid'])),array_filter($health,fn($r)=>$r['estado']==='en_tratamiento')))),'vacunaciones'=>count(array_filter($health,fn($r)=>$r['tipo']==='vacunacion'&&!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next)),
             'pendientes'=>count(array_filter($health,fn($r)=>$r['tipo']==='tratamiento'&&$r['estado']==='pendiente')),'carencia'=>$counts['carencia'],'controles'=>count(array_filter($health,fn($r)=>in_array($r['tipo'],['control','revision','diagnostico'])&&!empty($r['proxima_aplicacion'])&&$r['proxima_aplicacion']>=$today&&$r['proxima_aplicacion']<=$next))];
         $histories=[];foreach($model['reproduccion']??[] as $event)if(!$event['deleted'])$histories[$event['animal_uuid']][]=$event;
         $reproductive=[];foreach($animals as $animal)if($animal['sexo']==='hembra'&&in_array($animal['tipo'],['vaca','novilla'])){$history=$histories[$animal['record_uuid']]??[];usort($history,fn($a,$b)=>[$a['fecha'],$a['id']]<=>[$b['fecha'],$b['id']]);$reproductive[]=ReproductionCycle::summarize($history,$today);}

@@ -14,10 +14,16 @@ use App\Models\Egreso;
 
 class ReportesController extends Controller
 {
+    private function records(string $module)
+    {
+        return app(\App\Services\FarmAccess::class)->module(Auth::user(), $module);
+    }
     // ─── Helpers ────────────────────────────────────────────────────────────
 
     private function buildFiltros(Request $request): array
     {
+        $request->validate(['finca_id'=>'nullable|integer|min:1','animal_id'=>'nullable|integer|min:1',
+            'periodo'=>'nullable|in:dia,semana,mes,anio,custom,todos','fecha_inicio'=>'nullable|date','fecha_fin'=>'nullable|date|after_or_equal:fecha_inicio']);
         $periodo   = $request->input('periodo', 'mes');
         $fincaId   = $request->input('finca_id');
         $fechaIni  = null;
@@ -59,7 +65,7 @@ class ReportesController extends Controller
         $userId = Auth::id();
         $finca = null;
         if ($fincaId) {
-            $finca = Finca::where('id', $fincaId)->where('user_id', $userId)->first();
+            $finca = $this->records('fincas')->whereKey($fincaId)->firstOrFail();
         }
 
         return compact('periodo', 'fincaId', 'fechaIni', 'fechaFin', 'periodoLabel', 'userId', 'finca');
@@ -80,7 +86,7 @@ class ReportesController extends Controller
         return [
             'titulo'        => $titulo,
             'fincaNombre'   => $fincaNombre,
-            'propietario'   => $user->name,
+            'propietario'   => $user->isVeterinarian() ? 'Cuentas propietarias de las fincas asignadas' : $user->name,
             'usuarioNombre' => $user->name,
             'periodo'       => $f['periodoLabel'],
             'generadoEl'    => Carbon::now()->format('d/m/Y H:i'),
@@ -89,6 +95,14 @@ class ReportesController extends Controller
 
     private function makePdf(string $view, array $data, string $filename, bool $preview)
     {
+        if(Auth::user()->isVeterinarian()){
+            // Keep every model instance: separate report queries may represent
+            // the same record with distinct objects used by different sections.
+            $rows=collect();
+            foreach($data as $value)if($value instanceof \Illuminate\Support\Collection)
+                foreach($value as $row)if($row instanceof Salud||$row instanceof Ingreso||$row instanceof Egreso)$rows->push($row);
+            app(\App\Services\FarmReadProjection::class)->animals($rows,Auth::user());
+        }
         $pdf = Pdf::loadView($view, $data)
             ->setPaper('letter', 'portrait')
             ->setOptions([
@@ -112,13 +126,13 @@ class ReportesController extends Controller
     {
         $userId = Auth::id();
 
-        $fincas        = Finca::where('user_id', $userId)->where('activa', true)->orderBy('nombre')->get();
-        $totalAnimales = Animal::where('user_id', $userId)->count();
-        $totalSalud    = Salud::where('user_id', $userId)->count();
-        $totalIngresos = Ingreso::autorizadasPara($userId)->sum('monto');
-        $totalEgresos  = Egreso::autorizadasPara($userId)->sum('monto');
+        $fincas        = $this->records('fincas')->where('activa', true)->orderBy('nombre')->get();
+        $totalAnimales = $this->records('animales')->count();
+        $totalSalud    = $this->records('salud')->count();
+        $totalIngresos = $this->records('ingresos')->sum('monto');
+        $totalEgresos  = $this->records('egresos')->sum('monto');
 
-        $animales = Animal::where('user_id', $userId)->where('estado', 'activo')->orderBy('codigo')->get();
+        $animales = $this->records('animales')->where('estado', 'activo')->orderBy('codigo')->get();
 
         return view('reportes.index', compact('fincas', 'animales', 'totalAnimales', 'totalSalud', 'totalIngresos', 'totalEgresos'));
     }
@@ -129,8 +143,7 @@ class ReportesController extends Controller
     {
         $f = $this->buildFiltros($request);
 
-        $query = Animal::with('finca')
-            ->where('user_id', $f['userId']);
+        $query = $this->records('animales')->with('finca');
 
         if ($f['fincaId']) $query->where('finca_id', $f['fincaId']);
 
@@ -139,7 +152,7 @@ class ReportesController extends Controller
         $totalAnimales = $animales->count();
         $vacasActivas  = $animales->where('tipo', 'vaca')->where('estado', 'activo')->count();
         $vendidos      = $animales->where('estado', 'vendido')->count();
-        $enCarencia    = Salud::where('user_id', $f['userId'])
+        $enCarencia    = $this->records('salud')
             ->whereNotNull('fin_carencia')
             ->where('fin_carencia', '>=', now()->format('Y-m-d'))
             ->when($f['fincaId'], fn($q) => $q->where('finca_id', $f['fincaId']))
@@ -171,8 +184,7 @@ class ReportesController extends Controller
     {
         $f = $this->buildFiltros($request);
 
-        $query = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId']);
+        $query = $this->records('salud')->with(['animal', 'finca']);
 
         if ($f['fincaId']) $query->where('finca_id', $f['fincaId']);
         $this->applyDateFilter($query, 'fecha_aplicacion', $f['fechaIni'], $f['fechaFin']);
@@ -187,16 +199,14 @@ class ReportesController extends Controller
         $registrosTratamientos = $registros->where('estado', 'en_tratamiento')->values();
         $tratamientosActivos   = $registrosTratamientos->count();
 
-        $enCarencia = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId'])
+        $enCarencia = $this->records('salud')->with(['animal', 'finca'])
             ->whereNotNull('fin_carencia')
             ->where('fin_carencia', '>=', now()->format('Y-m-d'))
             ->when($f['fincaId'], fn($q) => $q->where('finca_id', $f['fincaId']))
             ->get();
 
         // Alertas vencidas: proxima_aplicacion < hoy
-        $alertasVencidas = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId'])
+        $alertasVencidas = $this->records('salud')->with(['animal', 'finca'])
             ->whereNotNull('proxima_aplicacion')
             ->where('proxima_aplicacion', '<', now()->format('Y-m-d'))
             ->when($f['fincaId'], fn($q) => $q->where('finca_id', $f['fincaId']))
@@ -204,8 +214,7 @@ class ReportesController extends Controller
             ->get();
 
         // Alertas proximas: proxima_aplicacion entre hoy y hoy+7
-        $alertasProximas = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId'])
+        $alertasProximas = $this->records('salud')->with(['animal', 'finca'])
             ->whereNotNull('proxima_aplicacion')
             ->whereBetween('proxima_aplicacion', [
                 now()->format('Y-m-d'),
@@ -239,8 +248,7 @@ class ReportesController extends Controller
     {
         $f = $this->buildFiltros($request);
 
-        $query = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId'])
+        $query = $this->records('salud')->with(['animal', 'finca'])
             ->whereIn('tipo', ['vacunacion', 'desparasitacion']);
 
         if ($f['fincaId']) $query->where('finca_id', $f['fincaId']);
@@ -252,8 +260,7 @@ class ReportesController extends Controller
         $costoTotal           = \App\Services\Money::sum($registros->pluck('costo'));
 
         // Proximas dosis en 60 dias
-        $proximasDosis = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId'])
+        $proximasDosis = $this->records('salud')->with(['animal', 'finca'])
             ->whereIn('tipo', ['vacunacion', 'desparasitacion'])
             ->whereNotNull('proxima_aplicacion')
             ->where('proxima_aplicacion', '<=', now()->addDays(60)->format('Y-m-d'))
@@ -290,8 +297,7 @@ class ReportesController extends Controller
 
         $tiposClinicos = ['tratamiento', 'cirugia', 'revision', 'enfermedad', 'diagnostico'];
 
-        $historialQuery = Salud::with(['animal', 'finca'])
-            ->where('user_id', $f['userId'])
+        $historialQuery = $this->records('salud')->with(['animal', 'finca'])
             ->whereIn('tipo', $tiposClinicos);
 
         if ($f['fincaId']) $historialQuery->where('finca_id', $f['fincaId']);
@@ -328,13 +334,11 @@ class ReportesController extends Controller
         $userId  = $f['userId'];
         $animalId = $request->input('animal_id');
 
-        $animal = Animal::with('finca')
+        $animal = $this->records('animales')->with('finca')
             ->where('id', $animalId)
-            ->where('user_id', $userId)
             ->firstOrFail();
 
-        $historyQuery = Salud::with('finca')
-            ->where('user_id', $userId)
+        $historyQuery = $this->records('salud')->with('finca')
             ->where('animal_id', $animal->id);
         if ($f['fincaId']) $historyQuery->where('finca_id',$f['fincaId']);
         $this->applyDateFilter($historyQuery,'fecha_aplicacion',$f['fechaIni'],$f['fechaFin']);
@@ -366,8 +370,8 @@ class ReportesController extends Controller
     {
         $f = $this->buildFiltros($request);
 
-        $ingQuery = Ingreso::autorizadasPara($f['userId']);
-        $egrQuery = Egreso::autorizadasPara($f['userId']);
+        $ingQuery = $this->records('ingresos');
+        $egrQuery = $this->records('egresos');
 
         if ($f['fincaId']) {
             $ingQuery->where('finca_id', $f['fincaId']);
@@ -383,7 +387,7 @@ class ReportesController extends Controller
         $totalEgresos  = \App\Services\Money::sum($egresos->pluck('monto'));
         $balance       = \App\Services\Money::decimal(\App\Services\Money::cents($totalIngresos)-\App\Services\Money::cents($totalEgresos));
 
-        $costosSaludQuery = Salud::where('user_id', $f['userId'])->whereNotNull('costo');
+        $costosSaludQuery = $this->records('salud')->whereNotNull('costo');
         if ($f['fincaId']) $costosSaludQuery->where('finca_id', $f['fincaId']);
         $this->applyDateFilter($costosSaludQuery, 'fecha_aplicacion', $f['fechaIni'], $f['fechaFin']);
         $costosSalud = $costosSaludQuery->sum('costo');

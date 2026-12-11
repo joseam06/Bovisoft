@@ -353,6 +353,76 @@ class CollaborativeOperationsTest extends FincasTestCase
         $this->getJson('/api/buscar?q=BUSQ')->assertOk()->assertJsonPath('total',0);
     }
 
+    public function test_six_reports_authorize_filters_and_project_all_historical_sections(): void
+    {
+        $records=app(WorkspaceRecords::class);$cow=$this->animal($this->farm,'REPORTE-VISIBLE');$secret=$this->animal($this->hidden,'REPORTE-PRIVADO');
+        foreach([[$cow,$this->farm],[$secret,$this->hidden]] as [$animal,$farm]){
+            $records->write($this->owner,'ingresos','create',['finca_id'=>$farm->id,'tipo'=>'otro','monto'=>'123.45','fecha'=>today()->toDateString(),'descripcion'=>$animal->nombre]);
+            $records->write($this->owner,'salud','create',['finca_id'=>$farm->id,'animal_id'=>$animal->id,
+                'tipo'=>'vacunacion','nombre_producto'=>'Vacuna reporte','fecha_aplicacion'=>today()->toDateString(),
+                'proxima_aplicacion'=>today()->addDays(2)->toDateString(),'estado'=>'completado','dias_carencia'=>4]);
+        }
+        $moved=$this->animal($this->farm,'REPORTE-HISTORICO');
+        $records->write($this->owner,'salud','create',['finca_id'=>$this->farm->id,'animal_id'=>$moved->id,'tipo'=>'tratamiento',
+            'nombre_producto'=>'Tratamiento histórico','fecha_aplicacion'=>today()->toDateString(),'proxima_aplicacion'=>today()->addDay()->toDateString(),
+            'estado'=>'en_tratamiento','dias_carencia'=>4]);
+        $records->write($this->owner,'animales','update',array_replace($this->animalData($this->hidden),['nombre'=>'ATRIBUTO-PRIVADO','base_version'=>1]),$moved);
+        $this->login($this->vet);
+        $this->get('/reportes')->assertOk()->assertSee('REPORTE-VISIBLE')->assertDontSee('REPORTE-PRIVADO')->assertDontSee('ATRIBUTO-PRIVADO');
+        $captured=[];
+        $pdf=\Mockery::mock(\Barryvdh\DomPDF\PDF::class);$pdf->shouldReceive('setPaper','setOptions')->andReturnSelf();
+        $pdf->shouldReceive('stream')->andReturnUsing(fn()=>response('PDF comprobado'));
+        \Barryvdh\DomPDF\Facade\Pdf::shouldReceive('loadView')->andReturnUsing(function($view,$data)use(&$captured,$pdf){
+            $html=view($view,$data)->render();
+            $this->assertStringNotContainsString('REPORTE-PRIVADO',$html);
+            $this->assertStringNotContainsString('ATRIBUTO-PRIVADO',$html);
+            $captured[$view]=$data;
+            return $pdf;
+        });
+        foreach(['inventario','salud','vacunacion','tratamientos','historial','financiero'] as $kind){
+            $this->get('/reportes/preview/'.$kind.'?periodo=todos&animal_id='.$cow->id)->assertOk();
+            $this->get('/reportes/preview/'.$kind.'?finca_id='.$this->hidden->id.'&animal_id='.$cow->id)->assertNotFound();
+        }
+        $this->assertSame(1,$captured['reportes.pdf.inventario']['totalAnimales']);
+        $this->assertSame('123.45',$captured['reportes.pdf.financiero']['totalIngresos']);
+        $this->assertCount(1,$captured['reportes.pdf.financiero']['ingresos']);
+        foreach(['registros','enCarencia','alertasProximas','registrosTratamientos'] as $key)
+            foreach($captured['reportes.pdf.salud'][$key] as $row)if($row->animal_id===$moved->id)$this->assertTrue($row->animal->historical_reference);
+        $this->get('/reportes/preview/historial?periodo=todos&animal_id='.$moved->id)->assertNotFound();
+        $this->get('/reportes/preview/historial?periodo=todos&animal_id='.$secret->id)->assertNotFound();
+    }
+
+    public function test_dashboard_and_alerts_follow_assignments_and_hide_moved_animal_attributes(): void
+    {
+        $records=app(WorkspaceRecords::class);$cows=[];
+        foreach([$this->farm,$this->farm,$this->second,$this->hidden] as $i=>$farm){
+            $cow=$this->animal($farm,'INDICADOR-'.$i);$cows[]=$cow;
+            $records->write($farm->user_id===$this->owner->id?$this->owner:$this->other,'salud','create',[
+                'finca_id'=>$farm->id,'animal_id'=>$cow->id,'tipo'=>'tratamiento','nombre_producto'=>'Tratamiento indicador',
+                'fecha_aplicacion'=>today()->toDateString(),'proxima_aplicacion'=>today()->addDay()->toDateString(),'estado'=>'en_tratamiento']);
+        }
+        $this->login($this->vet);
+        $filters=\App\Services\DashboardFilters::from(request());
+        $summary=app(\App\Services\DashboardInsights::class)->forUser($this->vet,$filters);
+        $this->assertSame(2,$summary['summary']['counts']['fincas']);
+        $this->assertSame(3,$summary['summary']['counts']['animales']);
+        $this->assertSame(3,$summary['summary']['sanitary']['en_tratamiento']);
+        $this->get('/dashboard?finca_id='.$this->farm->id)->assertOk();
+        $this->get('/dashboard?finca_id='.$this->hidden->id)->assertNotFound();
+        $this->getJson('/api/alertas/recientes')->assertOk()->assertDontSee('INDICADOR-3');
+        foreach(array_slice($cows,0,2) as $cow)$records->write($this->owner,'animales','update',$this->animalData($this->hidden)+['base_version'=>1],$cow);
+        $summary=app(\App\Services\DashboardInsights::class)->forUser($this->vet,$filters);
+        $this->assertSame(1,$summary['summary']['counts']['animales']);
+        $this->assertSame(3,$summary['summary']['sanitary']['en_tratamiento']);
+        $this->get('/alertas')->assertOk()->assertSee('Animal fuera de tus fincas asignadas')->assertDontSee('INDICADOR-3');
+        $membership=\App\Models\FarmMembership::where('finca_id',$this->farm->id)->where('user_id',$this->vet->id)->sole();
+        app(FarmAccess::class)->revoke($this->owner,$this->farm->id,$this->vet->id,$membership->version);
+        $summary=app(\App\Services\DashboardInsights::class)->forUser($this->vet,$filters);
+        $this->assertSame(1,$summary['summary']['counts']['fincas']);
+        $this->assertSame(1,$summary['summary']['sanitary']['en_tratamiento']);
+        $this->getJson('/api/alertas/recientes')->assertOk()->assertDontSee('COMPARTIDA');
+    }
+
     public function test_shared_calendar_keeps_original_references_without_exposing_moved_parents(): void
     {
         $records=app(WorkspaceRecords::class);$cow=$this->animal($this->farm,'AGENDA-COMPARTIDA');
